@@ -703,7 +703,7 @@ function glow(i,tm,t){
 function tick(){
   const t=au.currentTime,tm=marks();let i=-1;
   for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=t)i=k;
-  setNow(i);glow(i,tm,t);
+  setNow(i);glow(i,tm,t);sing(i,tm,t);
   if(document.activeElement!==$('auSeek'))$('auSeek').value=au.duration?t/au.duration*1000:0;
   const clock=mmss(t)+' / '+mmss(au.duration||0);if($('auTime').textContent!==clock)$('auTime').textContent=clock;
   raf=au.paused?0:requestAnimationFrame(tick);
@@ -1062,6 +1062,7 @@ function buildOpt(){
   const save=()=>store('cfg',cfg),h=k=>body.append(el('h3',{textContent:T(k)})),row=(label,c)=>body.append(el('label',{className:'opt'},el('span',{textContent:label}),c));
   h('pvMapH');
   [['pvMapOn','showMap'],['pvTapPlay','tapPlay']].forEach(([field,label])=>{const c=el('input',{type:'checkbox',id:field,checked:cfg[field]!==false});c.onchange=()=>{cfg[field]=c.checked;save();buildPvMap()};row(T(label),c)});
+  const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
   h('trH');
   const lang=options([['',T('trOff')],['uk','Українською'],['ru','На русском']],cfg.tr||'');lang.id='trLang';
   lang.onchange=()=>{cfg.tr=lang.value;save();$('pvBody').querySelectorAll('.trEdit').forEach(x=>x.remove());applyTr()};row(T('trH'),lang);
@@ -1472,3 +1473,26 @@ bassBtn.onclick=()=>{
   const y=$('pvBody').scrollTop;openPreview();$('pvBody').scrollTop=y;if(rec)setNext(ptr);
 };
 $('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBass();
+
+/* плавне підсвічування слів між відмітками акордів (час слів приблизний: за складами, не довше удару на склад) */
+D.sing=['Highlight sung words','Підсвічувати слова, що співаються'];
+var singFirst,singEnd,singParts=[];
+function sing(i,tm,t){
+  const first=cfg.sing&&!rec&&i>=0?events[i]:null;
+  let j=i+1;while(j<tm.length&&tm[j]==null)j++;
+  const end=first&&j<tm.length?events[j]:null;
+  if(first!==singFirst||end!==singEnd){
+    singParts.forEach(([e])=>e.classList.remove('sing'));singParts=[];singFirst=first;singEnd=end;
+    if(first){
+      const all=[...$('pvBody').querySelectorAll('.sg>span,.ln:not(.n)')].filter(e=>e.tagName==='SPAN'||!e.querySelector('.sg'));
+      const stop=end||events[i+1],to=stop?all.indexOf(stop.nextElementSibling):all.length;
+      singParts=all.slice(all.indexOf(first.nextElementSibling),to).map(e=>[e,(e.textContent.match(/[аеєиіїоуюяыэёaeiouy]/gi)||[]).length]).filter(x=>x[1]);
+      singParts.forEach(([e])=>e.classList.add('sing'));
+    }
+  }
+  if(!singParts.length)return;
+  const total=singParts.reduce((s,x)=>s+x[1],0),beat=60/(parseFloat(String(S.bpm).replace(',','.'))||80);
+  const long=Math.min(end?tm[j]-tm[i]:Infinity,total*beat);
+  let done=(t-tm[i])/long*total;
+  singParts.forEach(([e,n])=>{e.style.setProperty('--p',Math.max(0,Math.min(1,done/n)));done-=n});
+}
