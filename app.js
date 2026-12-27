@@ -641,7 +641,7 @@ let tapEl=null,tapAt=0;
 $('pvBody').addEventListener('click',e=>{
   const b=e.target.closest('.sg b');if(!b||!b.textContent)return;
   const now=Date.now(),name=b.textContent.replace(/♭/g,'b').replace(/♯/g,'#');
-  if(tapEl===b&&now-tapAt<450&&CHORD.test(name)){tapEl=null;showChords(name)}else{tapEl=b;tapAt=now}
+  if(!cfg.bass&&tapEl===b&&now-tapAt<450&&CHORD.test(name)){tapEl=null;showChords(name)}else{tapEl=b;tapAt=now}
 });
 $('pvChords').textContent=T('tabC');$('lang').addEventListener('change',()=>{$('pvChords').textContent=T('tabC')});
 
@@ -979,11 +979,16 @@ function markCapo(){
   const [keyB,capoB]=pickBtns,c=capo(),shape=keyName(viewShift()-c);
   const set=(b,text)=>b.replaceChildren(el('span',{textContent:text}),el('span',{textContent:'▾'}));
   set(keyB,keyName(viewShift())+(viewShift()?'':' ★'));
-  set(capoB,(c?c+' '+T('fret'):T('noCapo'))+' · '+shape);
-  capoB.classList.toggle('good',comfy(shape));
+  set(capoB,cfg.bass?'—':(c?c+' '+T('fret'):T('noCapo'))+' · '+shape);capoB.disabled=!!cfg.bass;
+  capoB.classList.toggle('good',!cfg.bass&&c>0&&comfy(shape));
 }
 const mapKeys=renderKeys;
-renderKeys=function(){mapKeys();markCapo();if(S.author?.trim())$('pvSub').textContent=S.author.trim()+' · '+$('pvSub').textContent;buildPvMap()};
+/* тональність у шапці окремою плашкою, щоб букву було добре видно */
+function markKey(){
+  const sub=$('pvSub'),text=sub.textContent,key=keyName(viewShift()),a=S.author?.trim(),from=a?a.length+3:0;
+  sub.replaceChildren(text.slice(0,from),el('span',{className:'keyTag',textContent:key}),text.slice(from+key.length));
+}
+renderKeys=function(){mapKeys();markCapo();if(S.author?.trim())$('pvSub').textContent=S.author.trim()+' · '+$('pvSub').textContent;markKey();buildPvMap()};
 
 /* налаштування перегляду: переклад ремарок і крива підсвічування */
 Object.assign(D,{pvOpt:['View settings','Налаштування огляду'],trH:['Translate notes','Переклад ремарок'],trOff:['Off (original)','Вимкнено (оригінал)'],trNet:['Translate unknown phrases online','Перекладати незнайоме онлайн'],trNetNote:['Only for phrases the built-in dictionary does not know. Sends just the note text to the free MyMemory service; such results are machine translation, shown in italics.','Лише для фраз, яких немає у вбудованому словнику. До безкоштовного сервісу MyMemory надсилається тільки текст ремарки; такий переклад машинний, показується курсивом.'],trAll:['Applies to every identical note.','Застосується до всіх таких самих ремарок.'],trHint:['Tap a note in the view to correct its translation.','Торкніться ремарки в огляді, щоб виправити переклад.'],trReset:['Reset','Скинути'],glowH:['Chord light-up','Загоряння акордів'],glowType:['Curve','Крива'],glowLead:['Starts before the chord','Починається до акорду за'],sec:['s','с'],glowHint:['Drag the two dots or paste cubic-bezier values. Left to right is time, bottom to top is brightness.','Перетягніть дві точки або вставте значення cubic-bezier. Зліва направо час, знизу вгору яскравість.'],badCurve:['Enter four numbers, x from 0 to 1','Впишіть чотири числа, x від 0 до 1']});
@@ -1346,13 +1351,15 @@ function shiftName(x,d,spell=d){
   return move(c[1])+c[2]+(c[3]?'/'+move(c[3]):'');
 }
 function sounding(name,type){return type==='k'?shiftName(name,capo(),viewShift()):name}
-function shownLine(s){return s.replace(/\[([^\]]*)\]/g,(all,x)=>'['+shiftName(x.trim(),viewShift()-capo())+']')}
+/* режим басиста: лише нота баса (C/E → E), без 7, sus, add; капо не враховується */
+function bassName(x){const c=x.match(CHORD);return !c?x:c[3]||c[1]+(/^(m(?!aj)|min)/.test(c[2])?'m':'')}
+function shownLine(s){return s.replace(/\[([^\]]*)\]/g,(all,x)=>{const n=shiftName(x.trim(),viewShift()-(cfg.bass?0:capo()));return '['+(cfg.bass?bassName(n):n)+']'})}
 function renderKeys(){
   const opt=(value,textContent)=>el('option',{value,textContent}),v=viewShift(),c=capo();
   $('pvKeyL').textContent=T('pvKeyL');$('pvCapoL').textContent=T('pvCapoL');
   $('pvView').replaceChildren(...Array.from({length:12},(_,i)=>opt(i,keyName(i)+(i?'':' ★'))));$('pvView').value=v;
   $('pvCapo').replaceChildren(...Array.from({length:10},(_,i)=>opt(i,i?i+' '+T('fret')+' · '+T('shapesL')+' '+keyName(v-i):T('noCapo'))));$('pvCapo').value=c;
-  $('pvSub').textContent=keyName(v)+(c?' · '+T('pvCapoL')+' '+c:'')+' · '+S.bpm+' BPM · '+S.sig;
+  $('pvSub').textContent=keyName(v)+(c&&!cfg.bass?' · '+T('pvCapoL')+' '+c:'')+' · '+S.bpm+' BPM · '+S.sig;
 }
 
 /* компактний плеєр і метроном */
@@ -1455,3 +1462,13 @@ $('pvBtn').addEventListener('click',()=>{moreOpen=!SY.times.some(v=>v!=null);ren
   const tc=()=>{const th=document.documentElement.getAttribute('data-theme'),dark=th==='dark'||(th!=='light'&&dm.matches);if(meta)meta.content=dark?'#271f3d':'#fbe5da'};
   tc();dm.addEventListener('change',tc);new MutationObserver(tc).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
+
+/* кнопка «Бас» у перегляді */
+D.bass=['Bass','Бас'];
+const bassBtn=el('button',{id:'pvBass',type:'button'});
+function markBass(){bassBtn.textContent=T('bass');bassBtn.classList.toggle('on',!!cfg.bass);bassBtn.setAttribute('aria-pressed',!!cfg.bass);$('pvChords').hidden=!!cfg.bass}
+bassBtn.onclick=()=>{
+  cfg.bass=!cfg.bass;store('cfg',cfg);markBass();
+  const y=$('pvBody').scrollTop;openPreview();$('pvBody').scrollTop=y;if(rec)setNext(ptr);
+};
+$('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBass();

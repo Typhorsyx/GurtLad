@@ -358,3 +358,21 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
   footer{padding:8px;margin:8px 0 0}
 }
 #pvBody .ln.n.mt{font-style:italic;opacity:.85}
+
+/* ===== Читабельність перегляду ===== */
+#pv{--ch:#8a3605;--mut:#634a62}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #pv{--ch:#ffd29c;--mut:#e6d3df;--lift:68%;--sheet:rgba(22,15,31,.62)}}
+:root[data-theme="dark"] #pv{--ch:#ffd29c;--mut:#e6d3df;--lift:68%;--sheet:rgba(22,15,31,.62)}
+#pvBody .frame{background:color-mix(in srgb,var(--k) 8%,var(--sheet))}
+.sg b{font-size:.98em}
+.keyTag{display:inline-block;min-width:2em;margin-right:2px;padding:0 8px;border-radius:8px;background:var(--ink);color:var(--bg);font:700 15px/1.5 "JetBrains Mono",monospace;text-align:center}
+#pvViewBtn span:first-child{font:700 17px "JetBrains Mono",monospace;color:var(--ch)}
+#pvChords{font-size:13px;padding:4px 11px}
+#pvAudio input[type=range]{-webkit-appearance:none;appearance:none;height:26px;background:transparent}
+#pvAudio input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 20%,transparent)}
+#pvAudio input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--ch);border:2px solid #fff}
+#pvAudio input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 20%,transparent)}
+#pvAudio input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ch);border:2px solid #fff}
+#pvKey label:nth-of-type(2){flex:1.5}
+#pvBass{flex:none;min-height:34px;padding:3px 14px;font-size:13px}
+#pvKey .pickBtn:disabled{opacity:.45}
