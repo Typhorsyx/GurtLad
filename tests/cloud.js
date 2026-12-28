@@ -75,7 +75,7 @@ const finish = (...rs) => rs.forEach(r => r.a.close());
     let m = await send(35);
     ok(!m.run, 'ableton: B0 stops');
     m = await send(36);
-    ok(m.run && m.from === 0 && Math.abs(m.at - Date.now() - 2000) < 500, 'ableton: C1 starts one bar later', m);
+    ok(m.run && m.from === 0 && Math.abs(m.at - Date.now()) < 500, 'ableton: C1 starts at once', m);
     m = await send(37);
     ok(m.from === 0 && m.run, 'ableton: C#1 jumps to the first section', m);
     q(h.a).getElementById('pvClose').click(); await sleep(20);

@@ -386,7 +386,7 @@ function start(delay){
   push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round(srv()+(delay||3000)),from:0});
 }
 function stop(){push({run:false})}
-/* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), each ONE BAR BEFORE the place it means.
+/* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), C1 exactly at the song start, section notes ONE BAR BEFORE the section.
    Ableton names: B0 (35) stop, C1 (36) start, C#1 (37) 1st section, D1 (38) 2nd section and so on. */
 let midi=null;
 const barSec=()=>{const bpm=parseFloat(String(S.bpm).replace(',','.')),[num,den]=S.sig.split('/').map(Number);return bpm>=20?60/(bpm*(+S.beat||1))*4/den*num:0};
@@ -394,8 +394,8 @@ function onMidi(e){
   const [status,note,velocity]=e.data;
   if((status&0xf0)!==0x90||!velocity||!lv?.host)return;
   if(note===35)return stop();
+  if(note===36)return start(1);   /* C1 sits with the music: the song starts now, devices catch up by the timestamp */
   const bar=barSec();if(!bar)return say(T('lvBpm'));
-  if(note===36)return start(Math.round(bar*1000));
   if(note<37||!lv.doc.run)return;
   const head=$('pvBody').querySelectorAll('.frame')[note-37]?.firstElementChild;
   if(!head||head.dataset.ci===undefined)return say(T('lvNoSec'));
