@@ -1123,7 +1123,7 @@ renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
 Object.assign(D,{sets:['Setlists','Списки'],newSet:['Setlist name, e.g. Sunday','Назва списку, напр. Неділя'],addSong:['+ Add a song…','+ Додати пісню…'],startSet:['▶ Start','▶ Почати'],delSet:['Delete setlist','Видалити список'],emptySet:['Add songs first','Спочатку додайте пісні'],setsIn:['Setlists imported: ','Імпортовано списків: ']});
-let sets=load('sets',[]),playing=null;
+let sets=load('sets',[]),playing=null,lastSet=null;   /* lastSet: the list opened most recently */
 const saveSets=()=>store('sets',sets),newId=()=>newEntry().id,songOf=id=>lib.find(e=>e.id===id),current=()=>playing.set.items[playing.i];
 async function saveFile(filename,data){
   try{
@@ -1142,7 +1142,7 @@ function showSets(){
   sets.forEach(s=>box.append(el('div',{className:'songRow'},el('button',{className:'song',onclick:()=>showSet(s)},s.name,el('small',{textContent:s.items.filter(i=>songOf(i.song)).map(i=>nameOf(songOf(i.song))).join(' · ')})))));
 }
 function showSet(s){
-  io('set');const box=$('ioBox');s.items=s.items.filter(i=>songOf(i.song));
+  io('set');lastSet=s;const box=$('ioBox');s.items=s.items.filter(i=>songOf(i.song));
   const again=()=>{saveSets();showSet(s)},btnText=(textContent,onclick)=>el('button',{textContent,onclick});
   box.append(ioButton('back',showSets),el('h3',{textContent:s.name}));
   s.items.forEach((item,n)=>{

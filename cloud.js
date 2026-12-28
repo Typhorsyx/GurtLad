@@ -305,7 +305,8 @@ Object.assign(D,{lvBtn:['Together','Разом'],lvLead:['I lead','Я веду']
   lvSign:['Sign in first: Songs → Friends','Спочатку увійдіть: Пісні → Друзі'],lvMarks:['Record chord marks for this song first','Спочатку запишіть відмітки акордів для цієї пісні'],
   lvNone:['No session with this code','Сесії з таким кодом немає'],lvTap:['Tap a section to jump','Торкніться секції, щоб перейти'],
   lvMidiOk:['Ableton connected','Ableton підключено'],lvNoMidi:['MIDI is unavailable: use Chrome or Edge on the computer and allow access','MIDI недоступний: відкрийте в Chrome чи Edge на комп’ютері та дозвольте доступ'],
-  lvNoPort:['Port CUES not found: start loopMIDI','Порт CUES не знайдено: запустіть loopMIDI'],lvBpm:['Set the song BPM','Вкажіть BPM пісні'],lvNoSec:['No chords in this section','У цій секції немає акордів']});
+  lvNoPort:['Port CUES not found: start loopMIDI','Порт CUES не знайдено: запустіть loopMIDI'],lvBpm:['Set the song BPM','Вкажіть BPM пісні'],lvNoSec:['No chords in this section','У цій секції немає акордів'],
+  lvBind:['Link song','Прив’язати'],lvBindWait:['Now press Play in Ableton','Тепер натисніть Play в Ableton'],lvBound:['Linked: ','Прив’язано: '],lvNoBind:['This note has no linked song','До цієї ноти пісню не прив’язано']});
 document.head.append(el('style',{textContent:'#liveBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px}#liveBar input{width:9ch;margin:0;text-transform:uppercase}#liveBar b{letter-spacing:2px}#pv.guest #pvAudio,#pv.guest #pvKey,#pv.guest #pvMapRow,#pv.guest #pvChords,#pv.guest #pvSet,#pv.live #pvAudio{display:none}'}));
 const bar=el('div',{id:'liveBar'});$('pv').insertBefore(bar,$('pvAudio'));
 let lv=null,offset=0,liveRaf=0,joining=false;
@@ -334,7 +335,8 @@ function drawBar(){
     return bar.append(mk(T('lvLead'),lead,'on','lvLead'),inp,mk(T('lvJoin'),()=>join(inp.value),'','lvJoin'),mk('✕',()=>{joining=false;drawBar()}));
   }
   bar.append(el('b',{id:'lvShow',textContent:lv.code}));
-  if(lv.host)bar.append(mk(T('lvStart'),()=>start(),'on','lvStart'),mk(T('lvStop'),stop,'','lvStop'),mk('Ableton',ableton,midi?'on':'','lvMidi'));
+  if(lv.host)bar.append(mk(T('lvStart'),()=>start(),'on','lvStart'),mk(T('lvStop'),stop,'','lvStop'),mk('Ableton',ableton,midi?'on':'','lvMidi'),
+    mk(T('lvBind'),()=>{binding=!binding;if(binding)say(T('lvBindWait'));drawBar()},binding?'on':'','lvBind'));
   bar.append(el('small',{id:'lvInfo'}),mk(T('lvExit'),()=>{const g=!lv.host;leave();if(g)closePreview()},'','lvExit'));
 }
 async function lead(){
@@ -378,23 +380,44 @@ async function push(patch){
   const doc={...lv.doc,...patch};lv.doc=doc;move(doc);
   try{await F.fs.setDoc(liveRef(lv.code),doc)}catch(e){say(T('fbErr')+(e.code||e.message))}
 }
-function start(delay){
+function start(delay,base){
   const tm=marks();if(!tm.some(v=>v!=null))return say(T('lvMarks'));
   au.pause();setNow(-1);$('pvBody').scrollTop=0;lv.cur=lv.next=null;
   const text=t.value.split('\n').map(s=>s.includes('[')&&!header(s.trim().slice(1,-1))?shownLine(s.trim()):s).join('\n');
-  lv.tm=tm;
-  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round(srv()+(delay||3000)),from:0});
+  lv.tm=tm;lv.songId=curId;
+  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round((base||srv())+(delay||3000)),from:0});
 }
 function stop(){push({run:false})}
 /* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), C1 exactly at the song start, section notes ONE BAR BEFORE the section.
    Ableton names: B0 (35) stop, C1 (36) start, C#1 (37) 1st section, D1 (38) 2nd section and so on. */
-let midi=null;
+let midi=null,binding=false,lastC1=0;
+/* notes from C3 (60) up name a song; the links note -> song id stay on the leader's computer */
+function songNote(note){
+  const links=load('liveNotes',{});
+  if(binding){
+    for(const n in links)if(links[n]===curId)delete links[n];
+    links[note]=curId;store('liveNotes',links);binding=false;drawBar();
+    say(T('lvBound')+nameOf({notes:S,text:t.value}));return true;
+  }
+  const e=songOf(links[note]);if(!e){say(T('lvNoBind'));return false}
+  if(e.id===curId&&!$('pv').hidden)return true;
+  /* stay inside the running or last opened list, so its key, capo and arrows apply */
+  const set=[playing?.set,lastSet,...sets].find(s=>s&&sets.includes(s)&&s.items.some(i=>i.song===e.id));
+  if(set){const items=set.items.filter(i=>songOf(i.song));set.items=items;playing={set,i:items.findIndex(i=>i.song===e.id)};showItem()}
+  else{snap();openSong(e);closeLib();openPreview()}
+  return true;
+}
 const barSec=()=>{const bpm=parseFloat(String(S.bpm).replace(',','.')),[num,den]=S.sig.split('/').map(Number);return bpm>=20?60/(bpm*(+S.beat||1))*4/den*num:0};
 function onMidi(e){
   const [status,note,velocity]=e.data;
   if((status&0xf0)!==0x90||!velocity||!lv?.host)return;
+  if(note>=60){
+    /* the song note and C1 sit together and may arrive in either order */
+    if(songNote(note)&&srv()-lastC1<300)start(1,lastC1);
+    return;
+  }
   if(note===35)return stop();
-  if(note===36)return start(1);   /* C1 sits with the music: the song starts now, devices catch up by the timestamp */
+  if(note===36){lastC1=srv();return start(1,lastC1)}   /* C1 sits with the music: the song starts now, devices catch up by the timestamp */
   const bar=barSec();if(!bar)return say(T('lvBpm'));
   if(note<37||!lv.doc.run)return;
   const head=$('pvBody').querySelectorAll('.frame')[note-37]?.firstElementChild;
@@ -427,7 +450,8 @@ function loop(){
     if(lv.cur){
       const s=lv.cur.from+(now-lv.cur.at)/1000,tm=lv.tm;let i=-1;
       for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=s)i=k;
-      setNow(i);glow(i,tm,s);if(lv.host)sing(i,tm,s);
+      /* the leader may be looking at another song: highlight only the running one */
+      if(!lv.host||(curId===lv.songId&&!$('pv').hidden)){setNow(i);glow(i,tm,s);if(lv.host)sing(i,tm,s)}
     }else if(lv.next)info=String(Math.ceil((lv.next.at-now)/1000));
     const box=document.getElementById('lvInfo');if(box&&box.textContent!==info)box.textContent=info;
     liveRaf=requestAnimationFrame(step);
@@ -437,7 +461,7 @@ function loop(){
 function leave(){
   if(!lv)return;
   if(lv.host)F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});else if(lv.off)lv.off();
-  cancelAnimationFrame(liveRaf);setNow(-1);lv=null;joining=false;$('pv').classList.remove('live','guest');drawBar();
+  cancelAnimationFrame(liveRaf);setNow(-1);lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest');drawBar();
 }
 /* the leader taps a section header: everyone jumps there in one second */
 $('pvBody').addEventListener('click',e=>{
@@ -445,7 +469,7 @@ $('pvBody').addEventListener('click',e=>{
   e.stopPropagation();
   for(let i=+h.dataset.ci;i<lv.tm.length;i++)if(lv.tm[i]!=null){push({at:Math.round(srv()+1000),from:Math.max(0,lv.tm[i]-.05)});break}
 },true);
-new MutationObserver(()=>{if($('pv').hidden){leave();joining=false;drawBar()}}).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{if($('pv').hidden&&!lv?.host){leave();joining=false;drawBar()}}).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
 $('lang').addEventListener('change',drawBar);drawBar();
 
 if(window.cloudSdk)window.cloudTest={loadFb,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
