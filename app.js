@@ -493,16 +493,20 @@ function chartLine(text){
   if(!text.replace(/\[[^\]]*\]/g,'').trim())row.classList.add('only');
   return row;
 }
-function openPreview(){
-  t.blur();const [k,m]=keyNow(),box=el('div',{});let part=box;
-  for(const raw of t.value.split('\n')){
+function chartBox(text,line){
+  const box=el('div',{});let part=box;
+  for(const raw of text.split('\n')){
     const s=raw.trim(),h=/^\[[^\]]*\]$/.test(s)&&header(s.slice(1,-1));
     if(!s){if(part.lastChild&&!part.lastChild.matches('.gap,.sec'))part.append(el('div',{className:'gap'}))}
     else if(h){part=el('div',{className:secClass(h.text).replace('sec','frame')},el('div',{className:secClass(h.text),textContent:h.text.slice(1,-1)}));box.append(part)}
     else if(s[0]==='!')part.append(el('div',{className:'ln n',textContent:s.slice(1).trim()}));
-    else part.append(s.includes('[')?chartLine(shownLine(s)):el('div',{className:'ln',textContent:s}));
+    else part.append(s.includes('[')?chartLine(line(s)):el('div',{className:'ln',textContent:s}));
   }
   box.querySelectorAll('.frame>.gap:last-child').forEach(e=>e.remove());
+  return box;
+}
+function openPreview(){
+  t.blur();const [k,m]=keyNow(),box=chartBox(t.value,shownLine);
   $('pvTitle').textContent=nameOf({notes:S,text:t.value});
   $('pvSub').textContent=KEYS[m][k]+(m?'m':'')+' \u00b7 '+S.bpm+' BPM \u00b7 '+S.sig;
   $('pvBody').innerHTML='';$('pvBody').append(box);$('pv').hidden=false;$('pvBody').scrollTop=0;renderKeys();realign();pvReady();$('pvClose').setAttribute('aria-label',T('close'));

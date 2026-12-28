@@ -53,6 +53,25 @@ const remoteSong = (sdk, id) => sdk.data.get('users/u1/songs/' + id);
 const finish = (...rs) => rs.forEach(r => r.a.close());
 
 (async () => {
+  // 0. live together: the leader publishes, the follower follows the same timeline
+  {
+    const h = await boot({ local: a => a.run("t.value='[Verse]\\n[C]one [G]two';record();snap()") });
+    const q = a => a.w.document;
+    h.a.run("SY.times=[0,0.5];SY.snap=false;openPreview()");
+    q(h.a).getElementById('lvOpen').click(); q(h.a).getElementById('lvLead').click(); await sleep(150);
+    const code = q(h.a).getElementById('lvShow')?.textContent;
+    q(h.a).getElementById('lvStart')?.click(); await sleep(50);
+    const d = h.sdk.data.get('live/' + code);
+    ok(d && d.run && d.owner === 'u1' && d.at > Date.now() + 2000, 'live: Start publishes a timeline a few seconds ahead', d);
+    const g = await boot({ seed: sdk => sdk.data.set('live/' + code, { ...d, at: Date.now() - 700 }) });
+    g.a.run("t.value='my own song';openPreview()");
+    q(g.a).getElementById('lvOpen').click(); q(g.a).getElementById('lvCode').value = code; q(g.a).getElementById('lvJoin').click(); await sleep(200);
+    ok(q(g.a).querySelector('#pvBody .sg b.now')?.textContent === 'G' && g.a.run('t.value') === 'my own song', 'live: a late follower lands on the current chord, own song untouched');
+    q(h.a).getElementById('pvClose').click(); await sleep(20);
+    ok(!h.sdk.data.has('live/' + code), 'live: closing the preview ends the session');
+    q(g.a).getElementById('pvClose').click(); await sleep(20);
+    finish(h, g);
+  }
   // 1. first sign-in: the profile is created in one batch, the local song goes up
   {
     const r = await boot({ local: a => a.run("t.value='[C] local song';record();snap()") });

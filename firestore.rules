@@ -5,6 +5,22 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // Live together: one document per session, read by code only (no listing)
+    match /live/{code} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && (resource == null || resource.data.owner == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['owner', 'song', 'run', 'at', 'from'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.song is string
+        && request.resource.data.song.size() <= 300000
+        && request.resource.data.run is bool
+        && request.resource.data.at is number
+        && request.resource.data.from is number;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+
     // private profile (created once, with the ID chosen at sign-up)
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
@@ -21,6 +37,14 @@ service cloud.firestore {
         && request.resource.data.code == resource.data.code
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80;
+
+      // server clock probe for Live together
+      match /meta/clock {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['t'])
+          && request.resource.data.t == request.time;
+      }
 
       // friend list: ID -> person
       match /friends/{code} {

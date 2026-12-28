@@ -297,6 +297,124 @@ function syncSets(fs,db){
   }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&remoteReady){capture();reconcile()}});
+/* ---------- Live together: the leader presses Start, every device follows the same timeline ----------
+   live/{code} = {owner, song, run, at, from}: at server time `at` the song is at second `from`.
+   Nothing is sent while the song plays: every device counts by itself. */
+Object.assign(D,{lvBtn:['Together','Разом'],lvLead:['I lead','Я веду'],lvJoin:['Join','Приєднатися'],lvCode:['Code','Код'],
+  lvStart:['▶ Start','▶ Старт'],lvStop:['■ Stop','■ Стоп'],lvExit:['Exit','Вийти'],lvWait:['Waiting for the leader','Чекаємо на ведучого'],
+  lvSign:['Sign in first: Songs → Friends','Спочатку увійдіть: Пісні → Друзі'],lvMarks:['Record chord marks for this song first','Спочатку запишіть відмітки акордів для цієї пісні'],
+  lvNone:['No session with this code','Сесії з таким кодом немає'],lvTap:['Tap a section to jump','Торкніться секції, щоб перейти']});
+document.head.append(el('style',{textContent:'#liveBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px}#liveBar input{width:9ch;margin:0;text-transform:uppercase}#liveBar b{letter-spacing:2px}#pv.guest #pvAudio,#pv.guest #pvKey,#pv.guest #pvMapRow,#pv.guest #pvChords,#pv.guest #pvSet,#pv.live #pvAudio{display:none}'}));
+const bar=el('div',{id:'liveBar'});$('pv').insertBefore(bar,$('pvAudio'));
+let lv=null,offset=0,liveRaf=0,joining=false;
+const srv=()=>Date.now()+offset;
+async function liveClock(){   /* server time to within half of the best round trip */
+  const {fs,db}=F,ref=fs.doc(db,'users',me.uid,'meta','clock');let best=Infinity;
+  for(let n=0;n<4;n++){
+    const t0=Date.now();await fs.setDoc(ref,{t:fs.serverTimestamp()});const t1=Date.now();
+    const s=(await fs.getDoc(ref)).data();
+    if(t1-t0<best){best=t1-t0;offset=s.t.toMillis()-(t0+t1)/2}
+  }
+}
+async function ready(){
+  if(!online()){say(T('fbNeedNet'));return false}
+  await loadFb();
+  for(let n=0;n<30&&!authReady;n++)await new Promise(r=>setTimeout(r,100));
+  if(!me){say(T('lvSign'));return false}
+  await liveClock();return true;
+}
+const liveRef=code=>F.fs.doc(F.db,'live',code);
+function drawBar(){
+  const msg=lv?'':null;bar.replaceChildren();
+  if(msg===null){
+    if(!joining)return bar.append(mk(T('lvBtn'),()=>{joining=true;drawBar()},'','lvOpen'));
+    const inp=el('input',{id:'lvCode',placeholder:T('lvCode'),maxLength:6,autocomplete:'off',autocapitalize:'characters'});
+    return bar.append(mk(T('lvLead'),lead,'on','lvLead'),inp,mk(T('lvJoin'),()=>join(inp.value),'','lvJoin'),mk('✕',()=>{joining=false;drawBar()}));
+  }
+  bar.append(el('b',{id:'lvShow',textContent:lv.code}));
+  if(lv.host)bar.append(mk(T('lvStart'),start,'on','lvStart'),mk(T('lvStop'),stop,'','lvStop'));
+  bar.append(el('small',{id:'lvInfo'}),mk(T('lvExit'),()=>{const g=!lv.host;leave();if(g)closePreview()},'','lvExit'));
+}
+async function lead(){
+  try{
+    if(!await ready())return;
+    const code=makeCode().slice(0,6);
+    const doc={owner:me.uid,song:'',run:false,at:0,from:0};
+    await F.fs.setDoc(liveRef(code),doc);
+    lv={code,host:true,doc,cur:null,next:null,off:null};$('pv').classList.add('live');au.pause();setRec(false);drawBar();loop();
+  }catch(e){say(T('fbErr')+(e.code||e.message))}
+}
+async function join(raw){
+  const code=String(raw).toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6)return say(T('lvNone'));
+  try{
+    if(!await ready())return;
+    if(!(await F.fs.getDoc(liveRef(code))).exists())return say(T('lvNone'));
+    au.pause();setRec(false);
+    lv={code,host:false,song:null,tm:[],cur:null,next:null,off:null};$('pv').classList.add('guest');$('pvBody').innerHTML='';$('pvTitle').textContent=T('lvWait');$('pvSub').textContent='';drawBar();
+    lv.off=F.fs.onSnapshot(liveRef(code),s=>{
+      if(!lv||lv.code!==code)return;
+      if(!s.exists())return say(T('lvNone'));
+      const d=s.data();if(d.song&&d.song!==lv.song)showLive(d.song);
+      move(d);
+    },e=>sayErr(T('fbErr')+(e.code||'')));
+    loop();
+  }catch(e){say(T('fbErr')+(e.code||e.message))}
+}
+function showLive(json){
+  let x;try{x=JSON.parse(json)}catch(e){return}
+  lv.song=json;lv.tm=x.tm;
+  $('pvTitle').textContent=x.title;$('pvSub').textContent=x.sub;
+  $('pvBody').replaceChildren(chartBox(x.text,s=>s));$('pvBody').scrollTop=0;
+  events=[...$('pvBody').querySelectorAll('.sg b')].filter(b=>b.textContent);curI=-1;nextI=-1;glowEl=null;
+}
+/* a new timeline takes over at d.at; until then the old one keeps running */
+function move(d){
+  if(!d.run){lv.cur=lv.next=null;setNow(-1);if(glowEl){glowEl.classList.remove('soon');glowEl.removeAttribute('style');glowEl=null}return}
+  if(!lv.next||lv.next.at!==d.at)lv.next={at:d.at,from:d.from};
+}
+async function push(patch){
+  const doc={...lv.doc,...patch};lv.doc=doc;move(doc);
+  try{await F.fs.setDoc(liveRef(lv.code),doc)}catch(e){say(T('fbErr')+(e.code||e.message))}
+}
+function start(){
+  const tm=marks();if(!tm.some(v=>v!=null))return say(T('lvMarks'));
+  au.pause();setNow(-1);$('pvBody').scrollTop=0;lv.cur=lv.next=null;
+  const text=t.value.split('\n').map(s=>s.includes('[')&&!header(s.trim().slice(1,-1))?shownLine(s.trim()):s).join('\n');
+  lv.tm=tm;
+  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round(srv()+3000),from:0});
+}
+function stop(){push({run:false})}
+function loop(){
+  cancelAnimationFrame(liveRaf);
+  const step=()=>{
+    if(!lv)return;
+    const now=srv();
+    if(lv.next&&now>=lv.next.at){lv.cur=lv.next;lv.next=null}
+    let info=lv.host?T('lvTap'):'';
+    if(lv.cur){
+      const s=lv.cur.from+(now-lv.cur.at)/1000,tm=lv.tm;let i=-1;
+      for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=s)i=k;
+      setNow(i);glow(i,tm,s);if(lv.host)sing(i,tm,s);
+    }else if(lv.next)info=String(Math.ceil((lv.next.at-now)/1000));
+    const box=document.getElementById('lvInfo');if(box&&box.textContent!==info)box.textContent=info;
+    liveRaf=requestAnimationFrame(step);
+  };
+  step();
+}
+function leave(){
+  if(!lv)return;
+  if(lv.host)F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});else if(lv.off)lv.off();
+  cancelAnimationFrame(liveRaf);setNow(-1);lv=null;joining=false;$('pv').classList.remove('live','guest');drawBar();
+}
+/* the leader taps a section header: everyone jumps there in one second */
+$('pvBody').addEventListener('click',e=>{
+  const h=e.target.closest('.sec.seek');if(!h||!lv?.host||!lv.doc.run)return;
+  e.stopPropagation();
+  for(let i=+h.dataset.ci;i<lv.tm.length;i++)if(lv.tm[i]!=null){push({at:Math.round(srv()+1000),from:Math.max(0,lv.tm[i]-.05)});break}
+},true);
+new MutationObserver(()=>{if($('pv').hidden){leave();joining=false;drawBar()}}).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
+$('lang').addEventListener('change',drawBar);drawBar();
+
 if(window.cloudSdk)window.cloudTest={loadFb,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
 /* if the user was signed in, wake Firebase quietly so the “new songs” dot can appear */
 if(load('signed',false)&&online())setTimeout(()=>loadFb().catch(()=>{}),1500);
