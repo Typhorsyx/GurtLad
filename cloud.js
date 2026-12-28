@@ -303,7 +303,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&remoteRead
 Object.assign(D,{lvBtn:['Together','Разом'],lvLead:['I lead','Я веду'],lvJoin:['Join','Приєднатися'],lvCode:['Code','Код'],
   lvStart:['▶ Start','▶ Старт'],lvStop:['■ Stop','■ Стоп'],lvExit:['Exit','Вийти'],lvWait:['Waiting for the leader','Чекаємо на ведучого'],
   lvSign:['Sign in first: Songs → Friends','Спочатку увійдіть: Пісні → Друзі'],lvMarks:['Record chord marks for this song first','Спочатку запишіть відмітки акордів для цієї пісні'],
-  lvNone:['No session with this code','Сесії з таким кодом немає'],lvTap:['Tap a section to jump','Торкніться секції, щоб перейти']});
+  lvNone:['No session with this code','Сесії з таким кодом немає'],lvTap:['Tap a section to jump','Торкніться секції, щоб перейти'],
+  lvMidiOk:['Ableton connected','Ableton підключено'],lvNoMidi:['MIDI is unavailable: use Chrome or Edge on the computer and allow access','MIDI недоступний: відкрийте в Chrome чи Edge на комп’ютері та дозвольте доступ'],
+  lvNoPort:['Port CUES not found: start loopMIDI','Порт CUES не знайдено: запустіть loopMIDI'],lvBpm:['Set the song BPM','Вкажіть BPM пісні'],lvNoSec:['No chords in this section','У цій секції немає акордів']});
 document.head.append(el('style',{textContent:'#liveBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px}#liveBar input{width:9ch;margin:0;text-transform:uppercase}#liveBar b{letter-spacing:2px}#pv.guest #pvAudio,#pv.guest #pvKey,#pv.guest #pvMapRow,#pv.guest #pvChords,#pv.guest #pvSet,#pv.live #pvAudio{display:none}'}));
 const bar=el('div',{id:'liveBar'});$('pv').insertBefore(bar,$('pvAudio'));
 let lv=null,offset=0,liveRaf=0,joining=false;
@@ -332,7 +334,7 @@ function drawBar(){
     return bar.append(mk(T('lvLead'),lead,'on','lvLead'),inp,mk(T('lvJoin'),()=>join(inp.value),'','lvJoin'),mk('✕',()=>{joining=false;drawBar()}));
   }
   bar.append(el('b',{id:'lvShow',textContent:lv.code}));
-  if(lv.host)bar.append(mk(T('lvStart'),start,'on','lvStart'),mk(T('lvStop'),stop,'','lvStop'));
+  if(lv.host)bar.append(mk(T('lvStart'),()=>start(),'on','lvStart'),mk(T('lvStop'),stop,'','lvStop'),mk('Ableton',ableton,midi?'on':'','lvMidi'));
   bar.append(el('small',{id:'lvInfo'}),mk(T('lvExit'),()=>{const g=!lv.host;leave();if(g)closePreview()},'','lvExit'));
 }
 async function lead(){
@@ -376,14 +378,45 @@ async function push(patch){
   const doc={...lv.doc,...patch};lv.doc=doc;move(doc);
   try{await F.fs.setDoc(liveRef(lv.code),doc)}catch(e){say(T('fbErr')+(e.code||e.message))}
 }
-function start(){
+function start(delay){
   const tm=marks();if(!tm.some(v=>v!=null))return say(T('lvMarks'));
   au.pause();setNow(-1);$('pvBody').scrollTop=0;lv.cur=lv.next=null;
   const text=t.value.split('\n').map(s=>s.includes('[')&&!header(s.trim().slice(1,-1))?shownLine(s.trim()):s).join('\n');
   lv.tm=tm;
-  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round(srv()+3000),from:0});
+  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round(srv()+(delay||3000)),from:0});
 }
 function stop(){push({run:false})}
+/* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), each ONE BAR BEFORE the place it means.
+   Ableton names: B0 (35) stop, C1 (36) start, C#1 (37) 1st section, D1 (38) 2nd section and so on. */
+let midi=null;
+const barSec=()=>{const bpm=parseFloat(String(S.bpm).replace(',','.')),[num,den]=S.sig.split('/').map(Number);return bpm>=20?60/(bpm*(+S.beat||1))*4/den*num:0};
+function onMidi(e){
+  const [status,note,velocity]=e.data;
+  if((status&0xf0)!==0x90||!velocity||!lv?.host)return;
+  if(note===35)return stop();
+  const bar=barSec();if(!bar)return say(T('lvBpm'));
+  if(note===36)return start(Math.round(bar*1000));
+  if(note<37||!lv.doc.run)return;
+  const head=$('pvBody').querySelectorAll('.frame')[note-37]?.firstElementChild;
+  if(!head||head.dataset.ci===undefined)return say(T('lvNoSec'));
+  for(let i=+head.dataset.ci;i<lv.tm.length;i++)if(lv.tm[i]!=null){
+    /* the section starts at the bar line at or just before its first chord */
+    push({at:Math.round(srv()+bar*1000),from:Math.floor(lv.tm[i]/bar+.15)*bar});break;
+  }
+}
+async function ableton(){
+  if(!navigator.requestMIDIAccess)return say(T('lvNoMidi'));
+  try{
+    const access=await navigator.requestMIDIAccess();
+    const connect=()=>{
+      const all=[...access.inputs.values()],ports=all.filter(p=>/cues|loopmidi/i.test(p.name));
+      ports.forEach(p=>p.onmidimessage=onMidi);midi=ports.length?access:null;drawBar();return ports.length;
+    };
+    if(!connect())return say(T('lvNoPort'));
+    access.onstatechange=e=>{if(e.port.type==='input'&&e.port.state==='connected'&&!e.port.onmidimessage)connect()};
+    say(T('lvMidiOk'));
+  }catch(e){say(T('lvNoMidi'))}
+}
 function loop(){
   cancelAnimationFrame(liveRaf);
   const step=()=>{
