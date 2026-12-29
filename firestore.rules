@@ -5,6 +5,59 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function other(users) { return users[0] == request.auth.uid ? users[1] : users[0]; }
+
+    // avatar: a small JPEG made by the app, or the Google account picture
+    function goodPhoto(p) {
+      return p is string && p.size() <= 30000
+        && (p.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') || p.matches('^https://lh[0-9]\\.googleusercontent\\.com/.*'));
+    }
+
+    // teams: the owner manages members and setlists; a member can leave or announce a Live session
+    match /teams/{teamId} {
+      allow create: if signedIn() && goodTeam() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow update: if signedIn() && request.auth.uid in resource.data.members && goodTeam()
+        && request.resource.data.owner == resource.data.owner
+        && (ownerEdit()
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt'])
+            || (request.auth.uid != resource.data.owner
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+                && resource.data.members.hasAll(request.resource.data.members)
+                && request.resource.data.members.size() == resource.data.members.size() - 1
+                && !(request.auth.uid in request.resource.data.members)));
+
+      function goodTeam() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['owner', 'name', 'members', 'live', 'liveAt'])
+          && d.name is string && d.name.size() <= 60
+          && d.members is list && d.members.size() <= 30 && d.owner in d.members
+          && d.live is string && d.live.size() <= 6 && d.liveAt is number;
+      }
+      // the owner removes people freely, but adds one friend at a time
+      function ownerEdit() {
+        let was = resource.data.members;
+        let now = request.resource.data.members;
+        return request.auth.uid == resource.data.owner
+          && (was.hasAll(now)
+              || (now.size() == was.size() + 1 && now.hasAll(was)
+                  && exists(/databases/$(database)/documents/friendships/$(pair(request.auth.uid, now[now.size() - 1])))));
+      }
+
+      match /sets/{setId} {
+        allow read: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.members;
+        allow delete: if signedIn() && request.auth.uid == get(/databases/$(database)/documents/teams/$(teamId)).data.owner;
+        allow create, update: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/teams/$(teamId)).data.owner
+          && request.resource.data.keys().hasOnly(['name', 'data'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120
+          && request.resource.data.data is string && request.resource.data.data.size() <= 600000;
+      }
+    }
+
     // Live together: one document per session, read by code only (no listing)
     match /live/{code} {
       allow get: if signedIn();
@@ -33,10 +86,21 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80;
       allow update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['code', 'name'])
+        && request.resource.data.keys().hasOnly(['code', 'name', 'nick', 'photo', 'role'])
+        && (!('role' in request.resource.data)
+            || request.resource.data.role in ['vocals', 'guitar', 'keys', 'bass', 'drums', 'sound', 'leader'])
+        && (!('photo' in request.resource.data) || goodPhoto(request.resource.data.photo))
         && request.resource.data.code == resource.data.code
         && request.resource.data.name is string
-        && request.resource.data.name.size() <= 80;
+        && request.resource.data.name.size() <= 80
+        // nickname: can be changed but not removed; the new one must be ours, the old one is released in the same batch
+        && (('nick' in request.resource.data)
+            ? request.resource.data.nick.matches('^[a-z0-9_]{3,20}$')
+              && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.nick)).data.uid == uid
+            : !('nick' in resource.data))
+        && (!('nick' in resource.data)
+            || resource.data.nick == request.resource.data.nick
+            || !existsAfter(/databases/$(database)/documents/usernames/$(resource.data.nick)));
 
       // server clock probe for Live together
       match /meta/clock {
@@ -90,6 +154,45 @@ service cloud.firestore {
       }
     }
 
+    // what other people see: name and nickname, one at a time
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'nick', 'photo', 'role'])
+        && (!('role' in request.resource.data)
+            || request.resource.data.role in ['vocals', 'guitar', 'keys', 'bass', 'drums', 'sound', 'leader'])
+        && (!('photo' in request.resource.data) || goodPhoto(request.resource.data.photo))
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && (!('nick' in request.resource.data)
+            || getAfter(/databases/$(database)/documents/users/$(uid)).data.nick == request.resource.data.nick);
+    }
+
+    match /friendRequests/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.to))
+        && !exists(/databases/$(database)/documents/friendships/$(pair(request.auth.uid, request.resource.data.to)));
+      allow read, delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // a friendship appears only when the person who was asked accepts; either side can end it
+    match /friendships/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['users'])
+        && request.resource.data.users.size() == 2
+        && request.auth.uid in request.resource.data.users
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && exists(/databases/$(database)/documents/friendRequests/$(other(request.resource.data.users) + '_' + request.auth.uid));
+      allow read, delete: if signedIn() && request.auth.uid in resource.data.users;
+    }
+
     // public lookup "ID -> person": one ID at a time, no listing; one code per account (the one in the profile)
     match /codes/{code} {
       allow get: if signedIn();
@@ -110,6 +213,19 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // unique nicknames: nick -> account; one at a time, no listing
+    match /usernames/{nick} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && nick.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.nick == nick;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+            || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('nick', '') != nick);
+    }
+
     // songs waiting for the recipient to accept
     match /shares/{id} {
       allow create: if signedIn()
@@ -122,6 +238,7 @@ service cloud.firestore {
         && request.resource.data.to.size() <= 128
         && request.resource.data.to != request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.resource.data.to))
+        && exists(/databases/$(database)/documents/friendships/$(pair(request.auth.uid, request.resource.data.to)))
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 200
         && request.resource.data.count is int

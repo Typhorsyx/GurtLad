@@ -29,11 +29,43 @@ Object.assign(D,{
   fbNotFriend:['not in your friends','немає у ваших друзях'],
   fbClock:['Check the date and time on this device: it is off by %m min','Перевірте дату й час на пристрої: розбіжність з сервером %m хв']
 });
+Object.assign(D,{
+  pfEdit:['Edit profile','Редагувати профіль'],pfPick:['Choose a nickname','Оберіть нік'],pfName:['Name','Ім’я'],pfNick:['Nickname','Нік'],
+  pfHint:['Nickname: 3–20 characters, a-z, 0-9 and _','Нік: 3–20 символів, a-z, 0-9 та _'],pfSave:['Save','Зберегти'],pfSaved:['Profile saved','Профіль збережено'],
+  pfNoName:['Type your name','Впишіть ім’я'],pfTaken:['This nickname is taken','Цей нік зайнятий'],
+  pfNoRoom:['Not enough storage to switch accounts. Sync is off: export songs and free some space.','Замало місця для зміни акаунта. Синхронізацію вимкнено: експортуйте пісні та звільніть місце.']
+});
+Object.assign(D,{
+  fbInfo:['Sign in with Google to add friends by nickname and exchange songs.','Увійдіть через Google, щоб додавати друзів за ніком і обмінюватися піснями.'],
+  frNick:["Friend's nickname",'Нік друга'],frReq:['Friend requests','Заявки в друзі'],frOut:['Waiting for answer','Чекають відповіді'],frSent:['Request sent','Заявку надіслано'],
+  frNoUser:['No user with this nickname','Користувача з таким ніком немає'],frOwn:['That is your own nickname','Це ваш власний нік'],frHas:['Already your friend','Вже у друзях'],
+  frCancel:['Cancel','Скасувати'],frDel:['Remove from friends?','Видалити з друзів?'],frLink:['Copy invite link','Копіювати запрошення']
+});
+Object.assign(D,{
+  pfPhoto:['Choose photo','Обрати фото'],pfGoogle:['Google photo','Фото з Google'],pfNoPhoto:['Remove photo','Прибрати фото'],pfBadPhoto:['Cannot read this image','Не вдалося прочитати фото'],
+  pfRole:['Role','Роль'],r_:['Not set','Не вказано'],r_vocals:['Vocals','Вокал'],r_guitar:['Guitar','Гітара'],r_keys:['Keys','Клавіші'],r_bass:['Bass','Бас'],r_drums:['Drums','Барабани'],r_sound:['Sound','Звук'],r_leader:['Leader','Лідер']
+});
+const ROLES=['','vocals','guitar','keys','bass','drums','sound','leader'];
+const ava=p=>p.photo?el('img',{className:'ava',src:p.photo,alt:'',referrerPolicy:'no-referrer'}):el('span',{className:'ava',textContent:String(p.name||'?').charAt(0).toUpperCase()});
+const about=p=>[p.nick?'@'+p.nick:'',p.role?T('r_'+p.role):''].filter(Boolean).join(' · ');
+/* center square, 128 px JPEG: small enough to live inside the profile document (no paid file storage) */
+async function shrink(file){
+  const img=await createImageBitmap(file),side=Math.min(img.width,img.height),c=el('canvas',{width:128,height:128}),g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,128,128);g.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,128,128);
+  return c.toDataURL('image/jpeg',.8);
+}
+/* bass players get the bass view; applied only when the role changes, so the switch in the preview still works */
+function applyRole(){
+  const role=profile.role||'',was=load('role','');if(role===was)return;
+  store('role',role);
+  if(role==='bass'||was==='bass'){cfg.bass=role==='bass';store('cfg',cfg);markBass()}
+}
 const mk=(text,onclick,className='',id='')=>{const b=el('button',{textContent:text,onclick,className});if(id)b.id=id;return b};
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode=()=>{const b=new Uint8Array(8);crypto.getRandomValues(b);return [...b].map(x=>ALPHA[x%32]).join('')};
 const pretty=c=>c.slice(0,4)+'-'+c.slice(4);
 const online=()=>navigator.onLine!==false;
+let teams=[],incoming=[],outgoing=[],offFr=[];const people=new Map();
 let F=null,me=null,profile=null,unsub=null,inbox=[],friends=[],fbError=null,authReady=false;
 /* The device clock may be wrong. Server time comes from the Date header of a same-origin request (a 404 that is never cached by sw.js).
    skew = server time - device time. Share expiry (expireAt) and deleting expired shares use server time, never the raw device clock. */
@@ -51,11 +83,11 @@ async function syncClock(){
 /* the same error message is shown at most once a minute (sync retries must not spam the screen) */
 const sayErr=(()=>{let last='',at=0;return m=>{if(m===last&&Date.now()-at<60000)return;last=m;at=Date.now();say(m)}})();
 
-document.head.append(el('style',{textContent:'.dot{position:relative}.dot::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#e0527d;box-shadow:0 0 0 2px var(--bg)}.idBox{margin:6px 0;padding:12px;text-align:center;font:700 26px/1 "JetBrains Mono",monospace;letter-spacing:3px;background:var(--panel);border:1px solid var(--line);border-radius:16px;user-select:all}#ioBox .row>input{flex:1;min-width:0;width:0;margin-top:0}'}));
+document.head.append(el('style',{textContent:'.ava{width:44px;height:44px;flex:none;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);font-weight:700;vertical-align:middle;margin-right:8px}.dot{position:relative}.dot::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#e0527d;box-shadow:0 0 0 2px var(--bg)}.idBox{margin:6px 0;padding:12px;text-align:center;font:700 26px/1 "JetBrains Mono",monospace;letter-spacing:3px;background:var(--panel);border:1px solid var(--line);border-radius:16px;user-select:all}#ioBox .row>input{flex:1;min-width:0;width:0;margin-top:0}'}));
 const friendsBtn=el('button',{textContent:T('fbFriends'),onclick:showFriends});
 $('ioRow').append(friendsBtn);
 const baseIo=io;io=function(v){baseIo(v);$('ioBox').dataset.view=v||''};
-$('libBtn').addEventListener('click',()=>{friendsBtn.textContent=T('fbFriends')+(inbox.length?' ('+inbox.length+')':'')});
+$('libBtn').addEventListener('click',()=>badge());
 
 async function loadFb(){
   if(F)return F;
@@ -69,8 +101,8 @@ async function loadFb(){
 }
 async function onUser(user){
   authReady=true;me=user||null;store('signed',!!user);
-  if(!user){stopSync();stopInbox();profile=null;friends=[];inbox=[];badge();drawFriends();return}
-  try{await clockReady;await ensureProfile(user);await loadFriends()}catch(e){fbError=e}
+  if(!user){stopSync();stopInbox();profile=null;friends=[];inbox=[];incoming=[];outgoing=[];teams=[];people.clear();badge();drawFriends();return}
+  try{await clockReady;await ensureProfile(user);applyRole();await publish();await migrateFriends()}catch(e){fbError=e}
   startSync();listenInbox();drawFriends();
 }
 async function ensureProfile(user){
@@ -87,12 +119,53 @@ async function ensureProfile(user){
   }
   throw new Error('no free ID');
 }
-async function loadFriends(){
-  const {fs,db}=F,s=await fs.getDocs(fs.collection(db,'users',me.uid,'friends'));
-  friends=s.docs.map(d=>({code:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+/* profiles/{uid} is what other people see; friendships/{a_b} is one record shared by both friends */
+const publicDoc=p=>Object.fromEntries(['name','nick','photo','role'].filter(k=>p[k]).map(k=>[k,p[k]]));
+const publish=()=>F.fs.setDoc(F.fs.doc(F.db,'profiles',me.uid),publicDoc(profile));
+const pair=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const mine=(name,field,op)=>F.fs.query(F.fs.collection(F.db,name),F.fs.where(field,op||'==',me.uid));
+async function person(uid){
+  if(!people.has(uid)){try{const d=await F.fs.getDoc(F.fs.doc(F.db,'profiles',uid));if(d.exists())people.set(uid,d.data())}catch(e){}}
+  return {uid,name:'…',...people.get(uid)};
+}
+async function request(uid){
+  const {fs,db}=F;
+  if(friends.some(f=>f.uid===uid))return;
+  if(incoming.some(r=>r.uid===uid))return acceptFriend(uid);   /* they asked first */
+  if(outgoing.some(r=>r.uid===uid))return;
+  await fs.setDoc(fs.doc(db,'friendRequests',me.uid+'_'+uid),{from:me.uid,to:uid,createdAt:fs.serverTimestamp()});
+}
+async function acceptFriend(uid){
+  const {fs,db}=F,b=fs.writeBatch(db);
+  b.set(fs.doc(db,'friendships',pair(me.uid,uid)),{users:[me.uid,uid].sort()});
+  b.delete(fs.doc(db,'friendRequests',uid+'_'+me.uid));
+  await b.commit();
+}
+/* once: the old one-sided list (added by ID) becomes requests */
+async function migrateFriends(){
+  const {fs,db}=F,old=await fs.getDocs(fs.collection(db,'users',me.uid,'friends'));
+  if(!old.docs.length)return;
+  incoming=(await fs.getDocs(mine('friendRequests','to'))).docs.map(d=>({uid:d.data().from}));
+  friends=(await fs.getDocs(mine('friendships','users','array-contains'))).docs.map(d=>({uid:d.data().users.find(u=>u!==me.uid)}));
+  for(const d of old.docs){
+    const f=d.data();
+    try{await person(f.uid);if(!people.has(f.uid))people.set(f.uid,{name:f.name});await request(f.uid);await fs.deleteDoc(d.ref)}catch(e){}
+  }
+}
+function listenFriends(){
+  const {fs}=F;
+  const watch=(q,get,set)=>offFr.push(fs.onSnapshot(q,async snap=>{
+    const who=me,list=await Promise.all(snap.docs.map(d=>person(get(d.data()))));
+    if(me!==who)return;
+    set(list.sort((a,b)=>String(a.name).localeCompare(String(b.name))));badge();drawFriends();
+  },e=>sayErr(T('fbErr')+(e.code||''))));
+  watch(mine('friendRequests','to'),x=>x.from,v=>incoming=v);
+  watch(mine('friendRequests','from'),x=>x.to,v=>outgoing=v);
+  watch(mine('friendships','users','array-contains'),x=>x.users.find(u=>u!==me.uid),v=>friends=v);
 }
 function listenInbox(){
   stopInbox();const {fs,db}=F;
+  listenFriends();listenTeams();
   sweepSent();
   unsub=fs.onSnapshot(fs.query(fs.collection(db,'shares'),fs.where('to','==',me.uid)),snap=>{
     // Firestore TTL needs a paid plan, so the app deletes expired shares itself (hidden from the inbox, then removed)
@@ -106,8 +179,8 @@ async function sweepSent(){  /* once per sign-in: remove my own sent shares that
   try{const {fs,db}=F,s=await fs.getDocs(fs.query(fs.collection(db,'shares'),fs.where('from','==',me.uid)));
     s.docs.forEach(d=>{if(expired(d.data()))fs.deleteDoc(d.ref).catch(()=>{})})}catch(e){}
 }
-const stopInbox=()=>{if(unsub){unsub();unsub=null}};
-function badge(){$('libBtn').classList.toggle('dot',inbox.length>0);friendsBtn.textContent=T('fbFriends')+(inbox.length?' ('+inbox.length+')':'')}
+const stopInbox=()=>{if(unsub){unsub();unsub=null}offFr.forEach(f=>f());offFr=[]};
+function badge(){const n=inbox.length+incoming.length;$('libBtn').classList.toggle('dot',n>0);friendsBtn.textContent=T('fbFriends')+(n?' ('+n+')':'')}
 const viewIs=v=>$('ioBox').dataset.view===v&&!$('lib').hidden;
 
 async function showFriends(){
@@ -124,8 +197,9 @@ function drawFriends(){
   if(!F||!authReady)return note('…');
   if(!me)return box.append(el('small',{textContent:T('fbInfo')}),mk(T('fbSignIn'),signIn,'on','fbSignIn'));
   if(!profile)return note('…');
-  box.append(el('small',{textContent:T('fbYourId')+' · '+profile.name}),el('div',{className:'idBox',id:'fbCode',textContent:pretty(profile.code)}),
-    el('div',{className:'row'},mk(T('fbCopyId'),copyId,'on','fbCopy'),mk(T('fbSignOut'),()=>F.auth.signOut(F.A))));
+  box.append(el('div',{className:'opt'},ava(profile),el('b',{id:'pfShow',textContent:profile.name}),el('small',{textContent:about(profile)})),
+    mk(T(profile.nick?'pfEdit':'pfPick'),showProfile,profile.nick?'':'on','pfEdit'),
+    el('div',{className:'row'},profile.nick?mk(T('frLink'),copyLink,'','frLink'):'',mk(T('fbSignOut'),()=>F.auth.signOut(F.A))));
   box.append(el('div',{className:'row'},el('small',{id:'fbSyncInfo',textContent:syncText()}),mk(T('fbSyncNow'),()=>{capture();reconcile()},'','fbSyncNow')));
   if(clockOff())note(T('fbClock').replace('%m',Math.round(Math.abs(skew)/60000)));
   box.append(el('h3',{textContent:T('fbInbox')}));
@@ -135,13 +209,71 @@ function drawFriends(){
     box.append(el('div',{className:'songEdit'},el('b',{textContent:T('fbFrom')+who}),el('div',{textContent:String(s.title||'')+' · '+(+s.count||0)+T('fbSongs')}),
       el('div',{className:'row'},mk(T('fbAccept'),()=>accept(s),'on fbAccept'),mk(T('fbDecline'),()=>decline(s)))));
   });
+  const card=(p,...btns)=>el('div',{className:'songEdit'},el('div',{},ava(p),el('b',{textContent:p.name}),el('small',{textContent:' '+about(p)})),el('div',{className:'row'},...btns));
+  if(incoming.length)box.append(el('h3',{textContent:T('frReq')}),...incoming.map(p=>card(p,
+    mk(T('fbAccept'),()=>act(()=>acceptFriend(p.uid)),'on frAccept'),mk(T('fbDecline'),()=>act(()=>dropRequest(p.uid,me.uid))))));
   box.append(el('h3',{textContent:T('fbFriendsH')}));
-  const input=el('input',{id:'fbAddInput',placeholder:T('fbFriendId'),maxLength:12,autocomplete:'off',autocapitalize:'characters'});
+  const input=el('input',{id:'fbAddInput',placeholder:T('frNick'),maxLength:21,autocomplete:'off',autocapitalize:'none',value:load('addNick','')});
+  input.oninput=()=>store('addNick',input.value);
   input.onkeydown=e=>{if(e.key==='Enter')addFriend(input.value)};
   box.append(el('div',{className:'row'},input,mk(T('fbAdd'),()=>addFriend(input.value),'on','fbAdd')));
   friends.forEach(f=>box.append(el('div',{className:'songRow'},
-    el('button',{className:'song fbFriend',onclick:()=>showSend(f)},String(f.name),el('small',{textContent:pretty(f.code)+' · '+T('fbSend')})),
-    mk('✕',()=>removeFriend(f)))));
+    el('button',{className:'song fbFriend',onclick:()=>showSend(f)},ava(f),String(f.name),el('small',{textContent:(about(f)?about(f)+' · ':'')+T('fbSend')})),
+    mk('✕',()=>{if(confirm(T('frDel')))act(()=>F.fs.deleteDoc(F.fs.doc(F.db,'friendships',pair(me.uid,f.uid))))}))));
+  box.append(el('h3',{textContent:T('tmH')}),...teams.map(tm=>mk(tm.name,()=>showTeam(tm.id),'song tmOpen')),mk(T('tmNew'),createTeam,'','tmNew'));
+  if(outgoing.length)box.append(el('h3',{textContent:T('frOut')}),...outgoing.map(p=>card(p,mk(T('frCancel'),()=>act(()=>dropRequest(me.uid,p.uid))))));
+}
+function showProfile(){
+  io('profile');const box=$('ioBox'),back=()=>{io('friends');drawFriends()};
+  const name=el('input',{id:'pfName',value:profile.name,maxLength:80,autocomplete:'off'});
+  const nick=el('input',{id:'pfNick',value:profile.nick||'',maxLength:21,autocomplete:'off',autocapitalize:'none',spellcheck:false});
+  let photo=profile.photo||'';
+  const face=el('div',{className:'opt'}),draw=()=>face.replaceChildren(ava({photo,name:name.value}));
+  const pick=el('input',{type:'file',accept:'image/*',hidden:true});
+  pick.onchange=async()=>{try{photo=await shrink(pick.files[0]);draw()}catch(e){say(T('pfBadPhoto'))}};
+  const role=el('select',{id:'pfRole'},...ROLES.map(r=>el('option',{value:r,textContent:T('r_'+r)})));role.value=profile.role||'';
+  const google=String(me.photoURL||'');draw();
+  box.append(ioButton('back',back),face,pick,el('div',{className:'row'},mk(T('pfPhoto'),()=>pick.click()),
+    google?mk(T('pfGoogle'),()=>{photo=google;draw()},'','pfGoogle'):'',mk(T('pfNoPhoto'),()=>{photo='';draw()})),
+    el('small',{textContent:T('pfRole')}),role,el('small',{textContent:T('pfName')}),name,el('small',{textContent:T('pfNick')}),nick,el('small',{textContent:T('pfHint')}),
+    mk(T('pfSave'),async()=>{if(await saveProfile(name.value,nick.value,{photo,role:role.value}))back()},'on','pfSave'));
+}
+/* usernames/{nick} -> uid keeps nicknames unique; firestore.rules lets it change only together with the profile */
+async function saveProfile(rawName,rawNick,extra){
+  const name=rawName.trim().slice(0,80),nick=rawNick.trim().replace(/^@/,'').toLowerCase(),old=profile.nick;
+  if(!name){say(T('pfNoName'));return false}
+  if((nick||old)&&!/^[a-z0-9_]{3,20}$/.test(nick)){say(T('pfHint'));return false}
+  if(!online()){say(T('fbNeedNet'));return false}
+  try{
+    const {fs,db}=F,b=fs.writeBatch(db),next={code:profile.code,name};
+    for(const k in extra)if(extra[k])next[k]=extra[k];
+    if(nick){
+      next.nick=nick;
+      if(nick!==old){
+        const ref=fs.doc(db,'usernames',nick),s=await fs.getDoc(ref);
+        if(s.exists()&&s.data().uid!==me.uid){say(T('pfTaken'));return false}
+        if(!s.exists())b.set(ref,{uid:me.uid});
+        if(old)b.delete(fs.doc(db,'usernames',old));
+      }
+    }
+    b.set(fs.doc(db,'users',me.uid),next);b.set(fs.doc(db,'profiles',me.uid),publicDoc(next));b.set(fs.doc(db,'codes',profile.code),{uid:me.uid,name});
+    await b.commit();profile=next;applyRole();say(T('pfSaved'));return true;
+  }catch(e){say(T('fbErr')+(e.code||e.message));return false}
+}
+/* another account on this device: keep the previous owner's songs aside, so they never reach the new account */
+function switchLibrary(){
+  const prev=load('cloudOwner','');
+  if(prev===me.uid)return true;
+  if(prev){
+    capture();
+    try{localStorage.setItem('song:stash_'+prev,JSON.stringify({lib,sets,cloudIds:[...cloudIds]}))}catch(e){say(T('pfNoRoom'));return false}
+    const s=load('stash_'+me.uid,null);
+    lib=s?.lib?.length?s.lib:[newEntry()];sets=s?.sets||[];playing=null;lastSet=null;lastSig='';
+    store('songs',lib);saveSets();setsMeta={updated:0,sig:JSON.stringify(sets)};store('setsMeta',setsMeta);pushedSets=-1;
+    openSong(sorted()[0]);
+    cloudIds=new Set(s?.cloudIds||[]);
+  }else cloudIds=new Set();
+  store('cloudIds',[...cloudIds]);store('cloudOwner',me.uid);return true;
 }
 async function signIn(){
   try{
@@ -150,24 +282,24 @@ async function signIn(){
     catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return auth.signInWithRedirect(A,p);throw e}
   }catch(e){if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))say(T('fbErr')+(e.code||e.message))}
 }
-async function copyId(){
-  try{await navigator.clipboard.writeText(pretty(profile.code));say(T('copied'))}catch(e){say(pretty(profile.code))}
+const dropRequest=(from,to)=>F.fs.deleteDoc(F.fs.doc(F.db,'friendRequests',from+'_'+to));
+async function act(fn){try{await fn()}catch(e){say(T('fbErr')+(e.code||e.message))}}
+async function copyLink(){
+  const url=location.origin+location.pathname+'?add='+profile.nick;
+  try{await navigator.clipboard.writeText(url);say(T('copied'))}catch(e){say(url)}
 }
 async function addFriend(raw){
-  const code=String(raw).toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))return say(T('fbBadId'));
-  if(code===profile.code)return say(T('fbOwnId'));
-  try{
-    const {fs,db}=F,d=await fs.getDoc(fs.doc(db,'codes',code));
-    if(!d.exists())return say(T('fbNoUser'));
-    const u=d.data();
-    await fs.setDoc(fs.doc(db,'users',me.uid,'friends',code),{uid:u.uid,name:String(u.name||'').slice(0,80)});
-    await loadFriends();drawFriends();
-  }catch(e){say(T('fbErr')+(e.code||e.message))}
-}
-async function removeFriend(f){
-  try{const {fs,db}=F;await fs.deleteDoc(fs.doc(db,'users',me.uid,'friends',f.code));await loadFriends();drawFriends()}
-  catch(e){say(T('fbErr')+(e.code||e.message))}
+  const nick=String(raw).trim().replace(/^@/,'').toLowerCase();
+  if(!/^[a-z0-9_]{3,20}$/.test(nick))return say(T('pfHint'));
+  if(nick===profile.nick)return say(T('frOwn'));
+  await act(async()=>{
+    const d=await F.fs.getDoc(F.fs.doc(F.db,'usernames',nick));
+    if(!d.exists())return say(T('frNoUser'));
+    const uid=d.data().uid;
+    if(friends.some(f=>f.uid===uid))return say(T('frHas'));
+    const theyAsked=incoming.some(r=>r.uid===uid);
+    await request(uid);store('addNick','');if(!theyAsked)say(T('frSent'));drawFriends();
+  });
 }
 function showSend(f){
   io('send');const box=$('ioBox'),chosen=new Set();
@@ -214,7 +346,7 @@ let cloudIds=new Set(load('cloudIds',[])),setsMeta=load('setsMeta',null)||{updat
 const syncText=()=>T('fbSync')+': '+(syncAt?new Date(syncAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'…');
 function startSync(){
   stopSync();
-  if(load('cloudOwner','')!==me.uid){cloudIds=new Set();store('cloudIds',[]);store('cloudOwner',me.uid)}
+  if(!switchLibrary())return;
   const {fs,db}=F;
   offSongs=fs.onSnapshot(fs.collection(db,'users',me.uid,'songs'),s=>{remote=new Map(s.docs.map(d=>[d.id,d.data()]));remoteReady=true;reconcile()},e=>sayErr(T('fbErr')+(e.code||'')));
   offSets=fs.onSnapshot(fs.doc(db,'users',me.uid,'meta','sets'),s=>{remoteSets=s.exists()?s.data():null;setsReady=true;reconcile()},()=>{});
@@ -330,7 +462,7 @@ const liveRef=code=>F.fs.doc(F.db,'live',code);
 function drawBar(){
   const msg=lv?'':null;bar.replaceChildren();
   if(msg===null){
-    if(!joining)return bar.append(mk(T('lvBtn'),()=>{joining=true;drawBar()},'','lvOpen'));
+    if(!joining)return bar.append(mk(T('lvBtn'),()=>{joining=true;drawBar()},'','lvOpen'),...liveTeams().map(tm=>mk(T('tmJoin')+tm.name,()=>join(tm.live),'on','tmJoin')));
     const inp=el('input',{id:'lvCode',placeholder:T('lvCode'),maxLength:6,autocomplete:'off',autocapitalize:'characters'});
     return bar.append(mk(T('lvLead'),lead,'on','lvLead'),inp,mk(T('lvJoin'),()=>join(inp.value),'','lvJoin'),mk('✕',()=>{joining=false;drawBar()}));
   }
@@ -345,7 +477,7 @@ async function lead(){
     const code=makeCode().slice(0,6);
     const doc={owner:me.uid,song:'',run:false,at:0,from:0};
     await F.fs.setDoc(liveRef(code),doc);
-    lv={code,host:true,doc,cur:null,next:null,off:null};$('pv').classList.add('live');au.pause();setRec(false);drawBar();loop();
+    lv={code,host:true,doc,cur:null,next:null,off:null};$('pv').classList.add('live');au.pause();setRec(false);drawBar();loop();announce(code);
   }catch(e){say(T('fbErr')+(e.code||e.message))}
 }
 async function join(raw){
@@ -493,7 +625,7 @@ function loop(){
 }
 function leave(){
   if(!lv)return;
-  if(lv.host)F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});else if(lv.off)lv.off();
+  if(lv.host){F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});announce('')}else if(lv.off)lv.off();
   cancelAnimationFrame(liveRaf);setNow(-1);singClear();lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest','wait');drawBar();
 }
 /* the leader taps a section header: everyone jumps there in one second */
@@ -505,6 +637,73 @@ $('pvBody').addEventListener('click',e=>{
 new MutationObserver(()=>{if($('pv').hidden&&!lv?.host){leave();joining=false;drawBar()}}).observe($('pv'),{attributes:true,attributeFilter:['hidden']});
 $('lang').addEventListener('change',drawBar);drawBar();
 
+/* ---------- teams: teams/{id} = {owner, name, members, live, liveAt}; shared setlists in teams/{id}/sets ---------- */
+Object.assign(D,{tmH:['Teams','Команди'],tmNew:['Create team','Створити команду'],tmName:['Team name','Назва команди'],tmAdd:['Add friend','Додати друга'],
+  tmSets:['Team setlists','Сет-листи команди'],tmShare:['Share setlist','Поділитися сет-листом'],tmGet:['Download','Завантажити'],tmOver:['Replace your copies of these songs?','Замінити ваші копії цих пісень?'],
+  tmLeave:['Leave team','Вийти з команди'],tmDel:['Delete team','Видалити команду'],tmSure:['Are you sure?','Ви впевнені?'],tmJoin:['Join: ','Приєднатися: ']});
+const teamRef=id=>F.fs.doc(F.db,'teams',id),saveTeam=(tm,patch)=>{const {id,...d}={...tm,...patch};return F.fs.setDoc(teamRef(id),d)};
+function listenTeams(){
+  offFr.push(F.fs.onSnapshot(mine('teams','members','array-contains'),snap=>{
+    teams=snap.docs.map(d=>({id:d.id,...d.data()}));drawFriends();if(!lv)drawBar();
+  },e=>sayErr(T('fbErr')+(e.code||''))));
+}
+async function createTeam(){
+  const name=String(prompt(T('tmName'))||'').trim().slice(0,60);if(!name)return;
+  await act(()=>F.fs.setDoc(F.fs.doc(F.fs.collection(F.db,'teams')),{owner:me.uid,name,members:[me.uid],live:'',liveAt:0}));
+}
+const announce=code=>teams.filter(tm=>code||tm.live===lv?.code).forEach(tm=>saveTeam(tm,{live:code,liveAt:serverNow()}).catch(()=>{}));
+function liveTeams(){return teams.filter(tm=>tm.live&&serverNow()-tm.liveAt<4*36e5)}
+async function showTeam(id){
+  const tm=teams.find(x=>x.id===id);if(!tm)return;
+  const boss=tm.owner===me.uid,col=F.fs.collection(F.db,'teams',id,'sets');
+  let shared=[],members=[];
+  try{shared=(await F.fs.getDocs(col)).docs;members=await Promise.all(tm.members.map(person))}catch(e){return say(T('fbErr')+(e.code||e.message))}
+  io('team');const box=$('ioBox'),back=()=>{io('friends');drawFriends()},again=fn=>act(async()=>{await fn();showTeam(id)});
+  const change=patch=>again(async()=>{await saveTeam(tm,patch);Object.assign(tm,patch)});
+  box.append(ioButton('back',back),el('h3',{textContent:tm.name}));
+  members.forEach(p=>box.append(el('div',{className:'opt'},el('span',{},ava(p),p.name+(p.role?' · '+T('r_'+p.role):'')),
+    boss&&p.uid!==me.uid?mk('✕',()=>{if(confirm(T('tmSure')))change({members:tm.members.filter(u=>u!==p.uid)})}):'')));
+  const others=friends.filter(f=>!tm.members.includes(f.uid));
+  if(boss&&others.length){
+    const pick=el('select',{id:'tmPick'},...others.map(f=>el('option',{value:f.uid,textContent:f.name})));
+    box.append(el('div',{className:'row'},pick,mk(T('tmAdd'),()=>change({members:[...tm.members,pick.value]}),'','tmAdd')));
+  }
+  box.append(el('h3',{textContent:T('tmSets')}));
+  shared.forEach(d=>{const x=d.data();box.append(el('div',{className:'row'},el('b',{textContent:x.name}),mk(T('tmGet'),()=>getSet(x.data),'on','tmGet'),
+    boss?mk('✕',()=>{if(confirm(T('tmSure')))again(()=>F.fs.deleteDoc(d.ref))}):''))});
+  if(boss&&sets.length){
+    const pick=el('select',{id:'tmSet'},...sets.map(x=>el('option',{value:x.id,textContent:x.name})));
+    box.append(el('div',{className:'row'},pick,mk(T('tmShare'),()=>again(()=>shareSet(id,sets.find(x=>x.id===pick.value))),'','tmShare')));
+  }
+  box.append(mk(T(boss?'tmDel':'tmLeave'),()=>{if(!confirm(T('tmSure')))return;act(async()=>{
+    if(boss){for(const d of shared)await F.fs.deleteDoc(d.ref);await F.fs.deleteDoc(teamRef(id))}
+    else await saveTeam(tm,{members:tm.members.filter(u=>u!==me.uid)});
+    back()})}));
+}
+/* the set travels with its songs; sharing it again overwrites the same record */
+async function shareSet(teamId,set){
+  snap();
+  const songs=set.items.map(i=>songOf(i.song)).filter(Boolean).map(e=>({id:e.id,text:e.text,notes:e.notes,key:e.key,sync:{...e.sync,keys:undefined,bak:undefined}}));
+  const data=JSON.stringify({set,songs});
+  if(new Blob([data]).size>600000)return say(T('fbTooBig'));
+  await F.fs.setDoc(F.fs.doc(F.db,'teams',teamId,'sets',set.id),{name:set.name.slice(0,120),data});
+}
+function getSet(json){
+  try{
+    const {set,songs}=JSON.parse(json);snap();
+    if(songs.some(x=>songOf(x.id))&&!confirm(T('tmOver')))return;
+    for(const raw of songs){
+      const clean={...cleanSong(raw),updated:Date.now()},have=songOf(raw.id);
+      have?Object.assign(have,clean):lib.push({...newEntry(),...clean,id:String(raw.id)});
+    }
+    store('songs',lib);sets=[...sets.filter(x=>x.id!==set.id),set];saveSets();
+    openSong(songOf(curId));say(T('setsIn')+1);
+  }catch(e){say(T('badData'))}
+}
+
+/* invite link ?add=nick: open the friends screen with the nickname filled in */
+const invited=new URLSearchParams(location.search).get('add');
+if(invited&&/^[a-z0-9_]{3,20}$/.test(invited)){store('addNick',invited);history.replaceState(null,'',location.pathname);setTimeout(()=>{$('libBtn').click();showFriends()},300)}
 if(window.cloudSdk)window.cloudTest={loadFb,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
 /* if the user was signed in, wake Firebase quietly so the “new songs” dot can appear */
 if(load('signed',false)&&online())setTimeout(()=>loadFb().catch(()=>{}),1500);

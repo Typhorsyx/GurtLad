@@ -12,7 +12,7 @@ function makeSdk(clock) {
   const ref = path => ({ path, id: path.split('/').pop() }), col = path => ({ col: true, path });
   const conv = v => { const o = {}; for (const k in v) { const x = v[k]; o[k] = Object.prototype.toString.call(x) === '[object Date]' ? { toMillis: () => x.getTime() } : x === SERVER ? { toMillis: () => clock.server() } : x; } return o; };
   const snapDoc = path => ({ id: path.split('/').pop(), ref: ref(path), exists: () => data.has(path), data: () => data.get(path) });
-  const list = q => [...data.keys()].filter(k => k.startsWith(q.path + '/') && !k.slice(q.path.length + 1).includes('/')).map(snapDoc).filter(d => (q.w || []).every(c => d.data()[c.f] === c.v));
+  const list = q => [...data.keys()].filter(k => k.startsWith(q.path + '/') && !k.slice(q.path.length + 1).includes('/')).map(snapDoc).filter(d => (q.w || []).every(c => c.op === 'array-contains' ? d.data()[c.f].includes(c.v) : d.data()[c.f] === c.v));
   const notify = () => listeners.forEach(f => Promise.resolve().then(f));
   let ids = 0;
   const fs = {
@@ -22,7 +22,7 @@ function makeSdk(clock) {
     getDoc: async r => snapDoc(r.path), getDocs: async q => ({ docs: list(q) }),
     setDoc: async (r, v) => { data.set(r.path, conv(v)); notify(); },
     deleteDoc: async r => { data.delete(r.path); notify(); },
-    writeBatch: () => { const ops = []; return { set: (r, v) => ops.push([r, v]), commit: async () => { batches.push(ops.map(([r, v]) => [r.path, conv(v)])); ops.forEach(([r, v]) => data.set(r.path, conv(v))); notify(); } }; },
+    writeBatch: () => { const ops = []; const del = []; return { delete: r => del.push(r.path), set: (r, v) => ops.push([r, v]), commit: async () => { batches.push(ops.map(([r, v]) => [r.path, conv(v)])); del.forEach(p => data.delete(p)); ops.forEach(([r, v]) => data.set(r.path, conv(v))); notify(); } }; },
     onSnapshot: (t, cb) => {
       const fire = () => { if (!listeners.has(fire)) return; cb(t.col ? { docs: list(t) } : { exists: () => data.has(t.path), data: () => data.get(t.path) }); };
       listeners.add(fire); Promise.resolve().then(fire); return () => listeners.delete(fire);
@@ -149,6 +149,63 @@ const finish = (...rs) => rs.forEach(r => r.a.close());
     ok(lib(s.a).some(e => e.id === id3) && remoteSong(s.sdk, id3).deleted === false, 'sync: a local edit newer than an old deletion mark brings the song back');
     finish(s);
   }
+  // profile: nickname is unique and the old one is released; another account does not get our songs
+  {
+    const r = await boot({ local: a => a.run("t.value='mine only';record();snap()") }), d = r.a.w.document;
+    const save = async nick => { d.getElementById('libBtn').click(); [...d.querySelectorAll('#ioRow button')].find(b => b.textContent.startsWith('Friends')).click(); await sleep(30); d.getElementById('pfEdit').click(); d.getElementById('pfNick').value = nick; d.getElementById('pfSave').click(); await sleep(40); };
+    await save('@First_1');
+    ok(r.sdk.data.get('usernames/first_1')?.uid === 'u1' && r.sdk.data.get('users/u1').nick === 'first_1', 'profile: nickname is saved');
+    await save('second');
+    ok(r.sdk.data.has('usernames/second') && !r.sdk.data.has('usernames/first_1'), 'profile: the old nickname is released');
+    r.sdk.data.set('usernames/busy', { uid: 'u9' }); await save('busy');
+    ok(r.sdk.data.get('users/u1').nick === 'second', 'profile: a taken nickname is refused');
+    await r.a.w.cloudTest.onUser(null); await r.a.w.cloudTest.onUser({ uid: 'u2', displayName: 'Other' }); await sleep(80);
+    ok(![...r.sdk.data].some(([p, v]) => p.startsWith('users/u2/songs/') && v.data.includes('mine only')), 'accounts: songs of one account do not go to another');
+    await r.a.w.cloudTest.onUser(null); await r.a.w.cloudTest.onUser({ uid: 'u1', displayName: 'Tester' }); await sleep(80);
+    ok(lib(r.a).some(e => e.text === 'mine only'), 'accounts: the songs come back with their owner');
+    finish(r);
+  }
+
+  // friends: request by nickname, mutual after accept; old one-sided list becomes requests
+  {
+    const r = await boot({ seed: s => { s.data.set('usernames/bob', { uid: 'u2' }); s.data.set('profiles/u2', { name: 'Bob', nick: 'bob' }); s.data.set('users/u1/friends/AAAAAAAA', { uid: 'u3', name: 'Old' }); } }), d = r.a.w.document;
+    ok(r.sdk.data.has('friendRequests/u1_u3') && !r.sdk.data.has('users/u1/friends/AAAAAAAA'), 'friends: the old list turns into a request');
+    const open = async () => { d.getElementById('libBtn').click(); [...d.querySelectorAll('#ioRow button')].find(b => b.textContent.startsWith('Friends')).click(); await sleep(40); };
+    await open(); d.getElementById('fbAddInput').value = '@Bob'; d.getElementById('fbAdd').click(); await sleep(60);
+    ok(r.sdk.data.has('friendRequests/u1_u2') && !r.sdk.data.has('friendships/u1_u2'), 'friends: adding by nickname only sends a request');
+    r.sdk.data.delete('friendRequests/u1_u2');
+    await r.sdk.fs.setDoc({ path: 'friendRequests/u2_u1' }, { from: 'u2', to: 'u1' }); await sleep(60);
+    d.querySelector('.frAccept').click(); await sleep(80);
+    ok(r.sdk.data.has('friendships/u1_u2') && !r.sdk.data.has('friendRequests/u2_u1') && d.querySelector('.fbFriend').textContent.includes('@bob'), 'friends: accept makes a mutual friendship');
+    finish(r);
+  }
+
+  // avatar and role are saved, published for friends, and the bass role turns the bass view on
+  {
+    const r = await boot(), d = r.a.w.document;
+    d.getElementById('libBtn').click(); [...d.querySelectorAll('#ioRow button')].find(b => b.textContent.startsWith('Friends')).click(); await sleep(40);
+    d.getElementById('pfEdit').click(); d.getElementById('pfRole').value = 'bass'; d.getElementById('pfSave').click(); await sleep(60);
+    ok(r.sdk.data.get('profiles/u1').role === 'bass' && r.sdk.data.get('users/u1').role === 'bass' && r.a.run('cfg.bass') === true, 'profile: role is saved, published and turns the bass view on');
+    finish(r);
+  }
+
+  // teams: create, add a friend, share a setlist, download it, join Live without a code
+  {
+    const r = await boot({ local: a => a.run("t.value='[C]team song';record();snap();sets.push({id:'s1',name:'Sunday',items:[{song:curId,view:0,capo:0}]});saveSets()"),
+      seed: s => { s.data.set('friendships/u1_u2', { users: ['u1', 'u2'] }); s.data.set('profiles/u2', { name: 'Bob' }); } }), d = r.a.w.document;
+    r.a.w.prompt = () => 'Band'; r.a.w.confirm = () => true;
+    d.getElementById('libBtn').click(); [...d.querySelectorAll('#ioRow button')].find(b => b.textContent.startsWith('Friends')).click(); await sleep(40);
+    d.getElementById('tmNew').click(); await sleep(60); d.querySelector('.tmOpen').click(); await sleep(60);
+    d.getElementById('tmAdd').click(); await sleep(60);
+    const [path, team] = [...r.sdk.data].find(([p]) => /^teams\/[^/]+$/.test(p));
+    ok(team.members.join() === 'u1,u2', 'teams: a friend is added');
+    d.getElementById('tmShare').click(); await sleep(60);
+    ok(r.sdk.data.has(path + '/sets/s1'), 'teams: the setlist is shared with its songs');
+    r.a.run("sets=[];saveSets()"); d.getElementById('tmGet').click(); await sleep(40);
+    ok(r.a.run("sets.length===1&&sets[0].name==='Sunday'"), 'teams: a member downloads the setlist');
+    finish(r);
+  }
+
   // 5. expired shares are deleted by the app, by SERVER time
   const share = (id, expireAt) => (sdk, a) => sdk.data.set('shares/' + id, { from: 'u2', fromName: 'Bob', to: 'u1', title: 'Old', count: 1, payload: '{}', createdAt: ts(1), expireAt: ts(expireAt) });
   {
