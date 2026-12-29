@@ -479,3 +479,31 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
 .song small{font-weight:500;color:var(--mut)}
 #lib .songRow>button:not(.song){margin-left:-52px;background:transparent;border-color:transparent;box-shadow:none;color:var(--mut)}
 
+/* editor, narrow screens */
+#edTitle,#edMore,#noteBtn,#paneHead,#noteBtn[hidden]{display:none}
+@media (max-width:899.98px){
+#nav{flex-wrap:wrap;align-items:center}
+#gear{display:none}
+#edTitle{display:block;flex:1;min-width:0}
+#edTitle b,#edTitle small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#edTitle b{font-size:18px;font-weight:800}#edTitle small{color:var(--mut);font-size:12px}
+#nav .seg{order:2;flex:1 0 100%}
+#nav #pvBtn{display:flex;flex-direction:row;gap:6px;min-height:44px;padding:0 16px;background:var(--accent-fill);color:var(--on);border-color:transparent;font-size:15px;font-weight:800}
+#nav #pvBtn.off{display:none}
+#nav #pvBtn span{display:inline}
+header #edMore{display:flex}
+header:not(.more) #fmt,header:not(.more) #clear{display:none}
+#noteBtn{display:block}
+footer>.row button,footer>.row button.on{min-height:48px;background:var(--soft);color:var(--soft-ink);border-color:transparent;font-weight:800}
+body.placing>header,body.placing footer>.row{display:none}
+#pane,#pane.picking{max-height:48vh;margin-top:0}
+#paneHead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:6px}
+#paneHead b{font-size:20px;font-weight:800}#paneHead button{width:44px;padding:0}
+#secList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#secList button{justify-content:flex-start;min-height:46px}
+#secList button.off{display:none}
+#secs>.row:has(#note){display:none}
+#note{display:none}
+#bpm{font-size:32px;font-weight:800;text-align:center}
+}
+

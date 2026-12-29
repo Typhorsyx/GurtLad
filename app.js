@@ -1687,3 +1687,30 @@ $('lang').addEventListener('change',()=>setTimeout(()=>{if(!$('lib').hidden){$('
 $('libBtn').addEventListener('click',()=>{$('lib').classList.remove('more');homeMore.setAttribute('aria-expanded','false');homeSync()});
 $('libBtn').innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>';
 addEventListener('load',openLib);
+
+/* редактор: вузький екран (широкий лишається як був, це етап 5) */
+D.pvBtn=['Play','Грати'];D.vSong=['Text','Текст'];D.vNotes=['Sound & tempo','Звук і темп'];
+Object.assign(D,{addSec:['+ Section','+ Секція'],addChord:['+ Chord','+ Акорд'],addNote:['+ Note','+ Ремарка'],saved2:['saved','збережено']});
+const edTitle=el('div',{id:'edTitle'},el('b',{}),el('small',{})),edMore=el('button',{id:'edMore',className:'tool',innerHTML:'<svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span></span>'});
+const noteBtn=el('button',{id:'noteBtn',onclick:()=>{setMode(null);$('note').click()}});
+const paneHead=el('div',{id:'paneHead'},el('b',{}),el('button',{textContent:'✕',onclick:()=>setMode(null)}));
+const edHead=document.querySelector('header'),edFoot=document.querySelector('footer');
+$('libBtn').after(edTitle);$('copy').before(edMore);$('tabC').after(noteBtn);$('pane').prepend(paneHead);
+edMore.onclick=()=>edMore.setAttribute('aria-expanded',edHead.classList.toggle('more'));
+function edSync(){
+  const narrow=!WIDE.matches,[k,m]=keyNow(),e=lib.find(x=>x.id===curId);
+  edTitle.firstChild.textContent=e?nameOf(e):'';
+  edTitle.lastChild.textContent=KEYS[m][k]+(m?'m':'')+' · '+S.bpm+' BPM · '+S.sig+' · '+T('saved2');
+  $('tabS').textContent=T(narrow?'addSec':'tabS');$('tabC').textContent=T(narrow?'addChord':'tabC');
+  noteBtn.textContent=T('addNote');noteBtn.hidden=!cfg.note;edMore.lastElementChild.textContent=T('more');
+  $('pvBtn').lastElementChild.textContent=T('pvBtn');$('vSong').textContent=T('vSong');$('vNotes').textContent=T('vNotes');
+  paneHead.firstChild.textContent=T(mode==='c'?'tabC':'tabS');paneHead.lastChild.setAttribute('aria-label',T('close'));
+}
+function edPlace(){
+  if(WIDE.matches){$('find').before(edHead);$('copy').before($('pvBtn'))}
+  else{edFoot.before(edHead);$('gear').before($('pvBtn'))}
+  edSync();
+}
+WIDE.addEventListener('change',edPlace);
+['input','change','click'].forEach(n=>document.addEventListener(n,()=>setTimeout(edSync),true));
+addEventListener('load',edPlace);edPlace();
