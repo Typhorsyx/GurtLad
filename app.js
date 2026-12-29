@@ -22,6 +22,9 @@ function matches(){
 }
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const SEC={Intro:['I','#2b858c'],Verse:['V','#5b55a8'],Prechorus:['Pc','#917019'],Chorus:['C','#a2491e'],Refrain:['Rf','#3b7a50'],Bridge:['B','#9c4c6a'],Interlude:['It','#2469b0'],Instrumental:['Is','#66731c'],Turnaround:['Ta','#7d3d9e'],Breakdown:['Bd','#53647c'],Vamp:['Vp','#8d3636'],Tag:['Tg','#c25a0c'],Outro:['O','#12806a'],Ending:['E','#285d7c']};
+// Weak or old device (no color-mix(), or 2 GB of memory and less): no moving background, blur or animations
+const LITE=!(window.CSS&&CSS.supports&&CSS.supports('color','color-mix(in srgb,red,blue)'))||navigator.deviceMemory<=2;
+if(LITE)document.documentElement.classList.add('lite');
 // Ready-made shades of a section colour for browsers without color-mix() (Chrome < 111, e.g. Android 5); used in style.css
 function kFallback(hex){
   const v=parseInt(hex.slice(1),16),rgb=[v>>16,v>>8&255,v&255],lift=p=>`rgb(${rgb.map(x=>Math.round(x+(255-x)*p))})`;
@@ -31,7 +34,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 const secClass=s=>{const x=s.slice(1).toLowerCase().replace(/^pre[- ]/,'pre'),n=Object.keys(SEC).find(k=>x.startsWith(k.toLowerCase()));return n?'sec k-'+n:'c'};
 /* структура пісні */
 let spots=[],groupOf=[],mapKey='',curG=-1,pin=-1;
-const smooth=matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
+const smooth=LITE||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
 const scroller=document.querySelector('main'),marksIn=()=>$('back').querySelectorAll('.sm');
 function structure(){
   const groups=[],box=$('map');
@@ -794,7 +797,7 @@ const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
 const canvases=[document.body,$('pv')].map(h=>{const c=document.createElement('canvas');c.className='bg';c.setAttribute('aria-hidden','true');h.prepend(c);return c});
 let glowColor='';
 function shiftColors(){
-  if(document.hidden)return;const root=document.documentElement,off=!cfg.shift;
+  if(document.hidden)return;const root=document.documentElement,off=LITE||!cfg.shift;
   root.classList.toggle('calm',off);
   if(off){$('pv').style.removeProperty('--gl');glowColor='';return}
   const th=root.getAttribute('data-theme'),dark=th==='dark'||(th!=='light'&&sysDark.matches),list=HUES[dark?'dark':'light'];

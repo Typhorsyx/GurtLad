@@ -406,3 +406,8 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
   .pickRow.good{background:var(--key)}
   #pvAudio input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
 }
+/* Weak devices (class set in app.js): nothing moves or blurs */
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.lite .aura{display:none}
+.lite .sg b.now,.lite .sg b.soon{box-shadow:none;text-shadow:none;transform:none}
+.lite .sg b.now{background:var(--hit)}
