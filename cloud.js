@@ -307,7 +307,7 @@ Object.assign(D,{lvBtn:['Together','Разом'],lvLead:['I lead','Я веду']
   lvMidiOk:['Ableton connected','Ableton підключено'],lvNoMidi:['MIDI is unavailable: use Chrome or Edge on the computer and allow access','MIDI недоступний: відкрийте в Chrome чи Edge на комп’ютері та дозвольте доступ'],
   lvNoPort:['Port CUES not found: start loopMIDI','Порт CUES не знайдено: запустіть loopMIDI'],lvBpm:['Set the song BPM','Вкажіть BPM пісні'],lvNoSec:['No chords in this section','У цій секції немає акордів'],
   lvBind:['Link song','Прив’язати'],lvBindWait:['Now press Play in Ableton','Тепер натисніть Play в Ableton'],lvBound:['Linked: ','Прив’язано: '],lvNoBind:['This note has no linked song','До цієї ноти пісню не прив’язано']});
-document.head.append(el('style',{textContent:'#liveBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px}#liveBar input{width:9ch;margin:0;text-transform:uppercase}#liveBar b{letter-spacing:2px}#pv.guest #pvAudio,#pv.guest #pvKey,#pv.guest #pvMapRow,#pv.guest #pvChords,#pv.guest #pvSet,#pv.live #pvAudio{display:none}'}));
+document.head.append(el('style',{textContent:'#liveBar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:6px 10px}#liveBar input{width:9ch;margin:0;text-transform:uppercase}#liveBar b{letter-spacing:2px}#pv.guest #pvAudio,#pv.guest.wait #pvKey,#pv.guest.wait #pvMapRow,#pv.guest #setNav,#pv.live #pvAudio{display:none}'}));
 const bar=el('div',{id:'liveBar'});$('pv').insertBefore(bar,$('pvAudio'));
 let lv=null,offset=0,liveRaf=0,joining=false;
 const srv=()=>Date.now()+offset;
@@ -354,7 +354,7 @@ async function join(raw){
     if(!await ready())return;
     if(!(await F.fs.getDoc(liveRef(code))).exists())return say(T('lvNone'));
     au.pause();setRec(false);
-    lv={code,host:false,song:null,tm:[],cur:null,next:null,off:null};$('pv').classList.add('guest');$('pvBody').innerHTML='';$('pvTitle').textContent=T('lvWait');$('pvSub').textContent='';drawBar();
+    lv={code,host:false,song:null,tm:[],cur:null,next:null,off:null};$('pv').classList.add('guest','wait');playing=null;$('pvBody').innerHTML='';$('pvTitle').textContent=T('lvWait');$('pvSub').textContent='';drawBar();
     lv.off=F.fs.onSnapshot(liveRef(code),s=>{
       if(!lv||lv.code!==code)return;
       if(!s.exists())return say(T('lvNone'));
@@ -366,14 +366,45 @@ async function join(raw){
 }
 function showLive(json){
   let x;try{x=JSON.parse(json)}catch(e){return}
-  lv.song=json;lv.tm=x.tm;
-  $('pvTitle').textContent=x.title;$('pvSub').textContent=x.sub;
-  $('pvBody').replaceChildren(chartBox(x.text,s=>s));$('pvBody').scrollTop=0;
-  events=[...$('pvBody').querySelectorAll('.sg b')].filter(b=>b.textContent);curI=-1;nextI=-1;glowEl=null;
+  lv.song=json;lv.tm=x.tm;lv.x=x;
+  $('pvTitle').textContent=x.title;
+  if(x.raw===undefined){   /* ведучий ще зі старою версією: показуємо як є */
+    $('pvSub').textContent=x.sub;$('pvBody').replaceChildren(chartBox(x.text,s=>s));grab();
+  }else{
+    const mine=load('guestView',{})[x.title]||{};
+    lv.view=((x.view+(mine.d||0))%12+12)%12;lv.capo=mine.capo||0;lv.raw=x.raw;
+    $('pv').classList.remove('wait');drawGuest();
+  }
+  $('pvBody').scrollTop=0;
 }
+function grab(){events=[...$('pvBody').querySelectorAll('.sg b')].filter(b=>b.textContent);curI=-1;nextI=-1;glowEl=null}
+/* учасник: свій тон, капо і «бас», тільки на його пристрої */
+const guest=()=>!!(lv&&!lv.host&&lv.x?.raw!==undefined);
+const ownKey=keyNow,ownCapo=capo,ownShift=viewShift;
+keyNow=()=>guest()?lv.x.key:ownKey();
+capo=()=>guest()?lv.capo:ownCapo();
+viewShift=()=>guest()?lv.view:ownShift();
+chartText=()=>guest()?lv.raw:t.value;
+const ownBpm=singBpm;singBpm=()=>guest()?lv.x.bpm:ownBpm();
+function drawGuest(){
+  const x=lv.x,y=$('pvBody').scrollTop;
+  $('pvBody').replaceChildren(chartBox(lv.raw,shownLine));grab();renderKeys();
+  const key=keyName(viewShift());
+  $('pvSub').replaceChildren(x.author?x.author+' · ':'',el('span',{className:'keyTag',textContent:key}),(lv.capo&&!cfg.bass?' · '+T('pvCapoL')+' '+lv.capo:'')+' · '+x.bpm+' BPM · '+x.sig);
+  $('pvBody').scrollTop=y;
+}
+function keepGuest(){
+  const all=load('guestView',{});all[lv.x.title]={capo:lv.capo,d:(lv.view-lv.x.view+12)%12};store('guestView',all);drawGuest();
+}
+['pvView','pvCapo'].forEach(id=>{const own=$(id).onchange;$(id).onchange=e=>{
+  if(!guest())return own.call($(id),e);
+  lv[id==='pvView'?'view':'capo']=+$(id).value;keepGuest();
+}});
+const ownBass=bassBtn.onclick;
+bassBtn.onclick=e=>{if(!guest())return ownBass.call(bassBtn,e);cfg.bass=!cfg.bass;store('cfg',cfg);markBass();drawGuest()};
 /* a new timeline takes over at d.at; until then the old one keeps running */
 function move(d){
-  if(!d.run){lv.cur=lv.next=null;setNow(-1);if(glowEl){glowEl.classList.remove('soon');glowEl.removeAttribute('style');glowEl=null}return}
+  if(!d.run){lv.cur=lv.next=null;setNow(-1);singClear();if(glowEl){glowEl.classList.remove('soon');glowEl.removeAttribute('style');glowEl=null}return}
   if(!lv.next||lv.next.at!==d.at)lv.next={at:d.at,from:d.from};
 }
 async function push(patch){
@@ -385,7 +416,8 @@ function start(delay,base){
   au.pause();setNow(-1);$('pvBody').scrollTop=0;lv.cur=lv.next=null;
   const text=t.value.split('\n').map(s=>s.includes('[')&&!header(s.trim().slice(1,-1))?shownLine(s.trim()):s).join('\n');
   lv.tm=tm;lv.songId=curId;
-  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round((base||srv())+(delay||3000)),from:0});
+  const extra={raw:t.value,key:keyNow(),view:viewShift(),author:(S.author||'').trim(),bpm:S.bpm,sig:S.sig};
+  push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm,...extra}),run:true,at:Math.round((base||srv())+(delay||3000)),from:0});
 }
 function stop(){push({run:false})}
 /* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), C1 exactly at the song start, section notes exactly AT the section start (on its locator), so jumping to a locator plays them too.
@@ -451,7 +483,7 @@ function loop(){
       const s=lv.cur.from+(now-lv.cur.at)/1000,tm=lv.tm;let i=-1;
       for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=s)i=k;
       /* the leader may be looking at another song: highlight only the running one */
-      if(!lv.host||(curId===lv.songId&&!$('pv').hidden)){setNow(i);glow(i,tm,s);if(lv.host)sing(i,tm,s)}
+      if(!lv.host||(curId===lv.songId&&!$('pv').hidden)){setNow(i);glow(i,tm,s);sing(i,tm,s)}
     }else if(lv.next)info=String(Math.ceil((lv.next.at-now)/1000));
     const box=document.getElementById('lvInfo');if(box&&box.textContent!==info)box.textContent=info;
     liveRaf=requestAnimationFrame(step);
@@ -461,7 +493,7 @@ function loop(){
 function leave(){
   if(!lv)return;
   if(lv.host)F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});else if(lv.off)lv.off();
-  cancelAnimationFrame(liveRaf);setNow(-1);lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest');drawBar();
+  cancelAnimationFrame(liveRaf);setNow(-1);singClear();lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest','wait');drawBar();
 }
 /* the leader taps a section header: everyone jumps there in one second */
 $('pvBody').addEventListener('click',e=>{

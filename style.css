@@ -379,5 +379,5 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
 :root{--sing:#c4146a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sing:#ff86bd}}
 :root[data-theme="dark"]{--sing:#ff86bd}
-#pvBody .sing{align-self:flex-start;background:linear-gradient(90deg,var(--sing) calc(var(--p,0)*115% - 15%),var(--ink) calc(var(--p,0)*115%));-webkit-background-clip:text;background-clip:text;color:transparent}
+#pvBody .sing{align-self:flex-start;background:linear-gradient(90deg,var(--ink) var(--a),var(--sing) var(--b),var(--sing) var(--c),var(--ink) var(--d));-webkit-background-clip:text;background-clip:text;color:transparent}
 #pvBody .ln.sing{width:fit-content;max-width:100%}
