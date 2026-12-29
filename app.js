@@ -598,7 +598,7 @@ function showChords(one){
   $('chTitle').textContent=T('tabC');$('chG').textContent=T('guitar');$('chK').textContent=T('piano');$('chClose').setAttribute('aria-label',T('close'));
   $('chG').classList.toggle('on',kind==='g');$('chK').classList.toggle('on',kind==='k');$('chKind').hidden=!!one;
   body.style.setProperty('--cw',one||kind==='k'?'240px':'130px');
-  const list=[...new Set([...chartText().matchAll(/\[([^\]\n]*)\]/g)].map(m=>m[1].trim()).filter(x=>CHORD.test(x)).map(x=>shiftName(x,viewShift()-capo())))];
+  const list=[...new Set([...chartText().matchAll(/\[([^\]\n]*)\]/g)].map(m=>m[1].trim()).filter(x=>CHORD.test(x)).map(x=>viewSpell(shiftName(x,viewShift()-capo()))))];
   if(one)body.append(card(one,'g'),card(one,'k'));else if(list.length)list.forEach(n=>body.append(card(n,kind)));else body.textContent=T('noChords');
   $('ch').hidden=false;
 }
@@ -1071,6 +1071,7 @@ function buildOpt(){
   h('pvMapH');
   [['pvMapOn','showMap'],['pvTapPlay','tapPlay']].forEach(([field,label])=>{const c=el('input',{type:'checkbox',id:field,checked:cfg[field]!==false});c.onchange=()=>{cfg[field]=c.checked;save();buildPvMap()};row(T(label),c)});
   const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
+  const nm=el('input',{type:'checkbox',id:'pvNoM',checked:!!cfg.bassNoM});nm.onchange=()=>{cfg.bassNoM=nm.checked;save();if(cfg.bass)redrawPv()};row(T('bassNoM'),nm);
   const col=options(Object.entries(SING_C).map(([k,v])=>[k,v[lg?3:2]]),$('pv').dataset.sing);col.id='singColor';col.onchange=()=>{cfg.singC=col.value;save();singColor()};row(T('singC'),col);
   h('trH');
   const lang=options([['',T('trOff')],['uk','Українською'],['en','English'],['es','Español']],cfg.tr||'');lang.id='trLang';
@@ -1171,8 +1172,9 @@ function showItem(){
   const item=current(),e=songOf(item.song),keep=playing;if(!e)return;
   snap();openSong(e);closeLib();playing=keep;openPreview();moreOpen=false;renderBar();
   setNav.hidden=false;prevB.disabled=!playing.i;nextB.disabled=playing.i===playing.set.items.length-1;
-  const after=playing.set.items[playing.i+1],ne=after&&songOf(after.song);
-  navText.textContent=(playing.i+1)+'/'+playing.set.items.length+(ne?' · → '+nameOf(ne):'');
+  const near=d=>{const it=playing.set.items[playing.i+d],s=it&&songOf(it.song);return s?nameOf(s):''};
+  prevB.textContent=('‹ '+near(-1)).trim();nextB.textContent=(near(1)+' ›').trim();
+  navText.textContent=(playing.i+1)+'/'+playing.set.items.length;
 }
 function stepSong(d){if(!playing||rec)return;const i=playing.i+d;if(i<0||i>=playing.set.items.length)return;playing.i=i;showItem()}
 prevB.onclick=()=>stepSong(-1);nextB.onclick=()=>stepSong(1);
@@ -1362,8 +1364,8 @@ function shiftName(x,d,spell=d){
 }
 function sounding(name,type){return type==='k'?shiftName(name,capo(),viewShift()):name}
 /* режим басиста: лише нота баса (C/E → E), без 7, sus, add; капо не враховується */
-function bassName(x){const c=x.match(CHORD);return !c?x:c[3]||c[1]+(/^(m(?!aj)|min)/.test(c[2])?'m':'')}
-function shownLine(s){return s.replace(/\[([^\]]*)\]/g,(all,x)=>{const n=shiftName(x.trim(),viewShift()-(cfg.bass?0:capo()));return '['+(cfg.bass?bassName(n):n)+']'})}
+function bassName(x){const c=x.match(CHORD);return !c?x:c[3]||c[1]+(!cfg.bassNoM&&/^(m(?!aj)|min)/.test(c[2])?'m':'')}
+function shownLine(s){return s.replace(/\[([^\]]*)\]/g,(all,x)=>{const n=shiftName(x.trim(),viewShift()-(cfg.bass?0:capo()));return '['+viewSpell(cfg.bass?bassName(n):n)+']'})}
 function renderKeys(){
   const opt=(value,textContent)=>el('option',{value,textContent}),v=viewShift(),c=capo();
   $('pvKeyL').textContent=T('pvKeyL');$('pvCapoL').textContent=T('pvCapoL');
@@ -1486,7 +1488,7 @@ $('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBas
 /* плавне підсвічування слів між відмітками акордів (час слів приблизний: за складами, не довше удару на склад) */
 D.sing=['Highlight sung words','Підсвічувати слова, що співаються'];
 /* хвіст світла: кожен шматок тексту має свій час, підсвітка в'їжджає по літерах і згасає рівномірно, незалежно від акордів */
-const SING_IN=.3,SING_HOLD=.5,SING_OUT=1.4;   /* секунди: м'який край, повна яскравість, згасання */
+const SING_IN=.3,SING_HOLD=1,SING_OUT=2.4;   /* секунди: м'який край, повна яскравість, згасання */
 var singKey='',singParts=[],singLit=new Set();
 let singBpm=()=>S.bpm;
 function singClear(){singLit.forEach(e=>e.classList.remove('sing'));singLit.clear()}
@@ -1501,6 +1503,7 @@ function singPlan(tm){
     const list=part.map(e=>{
       let n=(e.textContent.match(/[аеєиіїоуюяыэёaeiouyáéíóúü]/gi)||[]).length;
       const next=all[all.indexOf(e)+1];
+      if(!n&&/\p{L}/u.test(e.textContent))n=.4;   /* «в», «з», «л» перед акордом теж фарбуються */
       if(n&&(!next||next.closest('.ln')!==e.closest('.ln')))n+=.7;   /* кінець рядка тягнуть довше */
       return [e,n];
     }).filter(x=>x[1]);
@@ -1532,6 +1535,7 @@ document.head.append(el('style',{textContent:Object.entries(SING_C).map(([k,[l,d
 function singColor(){$('pv').dataset.sing=SING_C[cfg.singC]?cfg.singC:'blue'}
 singColor();
 D.singC=['Highlight color','Колір підсвітки'];
+D.bassNoM=['Bass mode: hide “m”','Режим «Бас»: без «m»'];
 
 /* точкова правка відміток: обраний акорд переписується, решта лишається */
 Object.assign(D,{fxBtn:['✎ Fix marks','✎ Виправити відмітки'],fxDone:['Done','Готово'],fxHint:['Tap a chord: the song jumps a bit before it. Press ● when it starts. Chords without a mark follow one by one.','Торкніться акорду: пісня перемотається трохи назад. Натисніть ●, коли він зазвучить. Акорди без відмітки йдуть далі по черзі.'],fxAgain:['↺ Listen again','↺ Ще раз'],fxDel:['Remove mark','Прибрати відмітку'],fxEarly:['◀ Earlier','◀ Раніше'],fxLate:['Later ▶','Пізніше ▶']});
@@ -1586,7 +1590,7 @@ $('pvBody').addEventListener('click',e=>{const b=e.target.closest('.sg b'),i=eve
 D.secBtn=['Section chords','Акорди секції'];
 const secBox=el('div',{id:'secChords',hidden:true}),secBtn=el('button',{id:'pvSecBtn',type:'button'});
 let secSeen=[];
-document.head.append(el('style',{textContent:'#secChords{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;flex:none;max-height:24vh;overflow:auto;padding:6px 10px}#secChords[hidden]{display:none}#secChords small{width:100%;text-align:center;color:var(--mut)}#secChords span{font:700 20px "JetBrains Mono",monospace;color:var(--ch);padding:3px 10px;border-radius:10px;border:2px solid transparent}#secChords span.on{border-color:currentColor}'}));
+document.head.append(el('style',{textContent:'#secChords{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;flex:none;max-height:24vh;overflow:auto;padding:6px 10px}#secChords[hidden]{display:none}#secChords small{width:100%;text-align:center;color:var(--mut)}#secChords span{font:700 20px "JetBrains Mono",monospace;color:var(--ch);padding:3px 10px;border-radius:10px;border:2px solid transparent}#secChords span.cur{border-color:currentColor;background:color-mix(in srgb,currentColor 16%,transparent)}'}));
 $('pvBody').before(secBox);$('pvKey').append(secBtn);
 function secDraw(){
   if(!cfg.secChords||$('pv').hidden){secBox.hidden=true;secSeen=[];return}
@@ -1602,8 +1606,8 @@ function secDraw(){
     if(b===now)last.on=true;
   }
   secBox.hidden=!list.length;if(!list.length)return;
-  secBox.replaceChildren(el('small',{textContent:frame.firstElementChild.textContent}),...list.map(x=>el('span',{className:x.on?'on':'',innerHTML:x.b.innerHTML})));
-  secBox.querySelector('.on')?.scrollIntoView({block:'nearest'});
+  secBox.replaceChildren(el('small',{textContent:frame.firstElementChild.textContent}),...list.map(x=>el('span',{className:x.on?'cur':'',innerHTML:x.b.innerHTML})));
+  secBox.querySelector('.cur')?.scrollIntoView({block:'nearest'});
 }
 function secMark(){secBtn.textContent=T('secBtn');secBtn.classList.toggle('on',!!cfg.secChords);secBtn.setAttribute('aria-pressed',!!cfg.secChords)}
 secBtn.onclick=()=>{cfg.secChords=!cfg.secChords;store('cfg',cfg);secMark();secSeen=[];secDraw()};
@@ -1613,3 +1617,17 @@ $('pvBody').addEventListener('scroll',()=>requestAnimationFrame(secDraw),{passiv
 /* текст перемальовано (тон, капо, бас, інша пісня, Live) */
 new MutationObserver(()=>{secSeen=[];secDraw()}).observe($('pvBody'),{childList:true});
 $('lang').addEventListener('change',()=>{secMark();secSeen=[];secDraw()});secMark();
+
+/* свої ♯ / ♭ у перегляді: тільки на цьому пристрої, текст пісні не змінюється */
+function viewSpell(name){
+  if(!cfg.acc)return name;
+  const list=(cfg.acc==='b'?'C Db D Eb E F Gb G Ab A Bb B':'C C# D D# E F F# G G# A A# B').split(' ');
+  return name.replace(/(^|\/)([A-G])([#b♯♭])/g,(all,pre,l,a)=>pre+list[(N[L.indexOf(l)]+(a==='#'||a==='♯'?1:-1)+12)%12]);
+}
+const plainKeyName=keyName;keyName=shift=>viewSpell(plainKeyName(shift));
+const accBtn=el('button',{id:'pvAcc',type:'button'});
+function markAcc(){accBtn.textContent=cfg.acc==='#'?'♯':cfg.acc==='b'?'♭':'♯/♭';accBtn.classList.toggle('on',!!cfg.acc)}
+let redrawPv=()=>{const y=$('pvBody').scrollTop;openPreview();$('pvBody').scrollTop=y;if(rec)setNext(ptr)};
+accBtn.onclick=()=>{cfg.acc=!cfg.acc?'#':cfg.acc==='#'?'b':'';store('cfg',cfg);markAcc();redrawPv()};
+$('pvKey').append(accBtn);markAcc();
+document.head.append(el('style',{textContent:'#setNav button{flex:1;min-width:0;font-size:13px;padding:0 10px;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#setNav span{flex:none}@media (max-width:600px){#pvKey{flex-wrap:wrap;gap:6px}#pvKey label,#pvKey label:nth-of-type(2){flex:1 1 40%}#pvKey>button{flex:1 1 auto}}'}));

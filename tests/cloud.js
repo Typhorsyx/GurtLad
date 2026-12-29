@@ -73,7 +73,7 @@ const finish = (...rs) => rs.forEach(r => r.a.close());
     gEl('pvChords').click(); ok(/(Bb|A♯|A#)/.test(gEl('chBody').textContent), 'live: chord diagrams show the leader song', g.a.problems); gEl('chClose').click();
     gEl('pvCapo').value = '0'; gEl('pvCapo').onchange(); await sleep(60);
     gEl('pvSecBtn').click(); await sleep(30);
-    ok(!gEl('secChords').hidden && [...gEl('secChords').querySelectorAll('span')].map(x => x.textContent).join(' ') === 'C G' && gEl('secChords').querySelector('span.on')?.textContent === 'G', 'section chords: shows the current section and chord', gEl('secChords').textContent);
+    ok(!gEl('secChords').hidden && [...gEl('secChords').querySelectorAll('span')].map(x => x.textContent).join(' ') === 'C G' && gEl('secChords').querySelector('span.cur')?.textContent === 'G', 'section chords: shows the current section and chord', gEl('secChords').textContent);
     gEl('pvSecBtn').click(); ok(gEl('secChords').hidden, 'section chords: can be turned off');
     const port = { name: 'CUES' };
     h.a.w.navigator.requestMIDIAccess = async () => ({ inputs: new Map([['1', port]]) });

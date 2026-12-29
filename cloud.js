@@ -400,6 +400,7 @@ function keepGuest(){
   if(!guest())return own.call($(id),e);
   lv[id==='pvView'?'view':'capo']=+$(id).value;keepGuest();
 }});
+const ownRedraw=redrawPv;redrawPv=()=>guest()?drawGuest():ownRedraw();
 const ownBass=bassBtn.onclick;
 bassBtn.onclick=e=>{if(!guest())return ownBass.call(bassBtn,e);cfg.bass=!cfg.bass;store('cfg',cfg);markBass();drawGuest()};
 /* a new timeline takes over at d.at; until then the old one keeps running */
