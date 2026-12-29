@@ -1714,3 +1714,11 @@ function edPlace(){
 WIDE.addEventListener('change',edPlace);
 ['input','change','click'].forEach(n=>document.addEventListener(n,()=>setTimeout(edSync),true));
 addEventListener('load',edPlace);edPlace();
+
+/* перегляд і плеєр */
+$('pvClose').innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>';
+const baseSetSub=renderKeys;
+renderKeys=function(){
+  baseSetSub();
+  if(playing)$('pvSub').textContent+=' · '+(playing.i+1)+(lg?' з ':' of ')+playing.set.items.length+(lg?' у списку':' in setlist');
+};

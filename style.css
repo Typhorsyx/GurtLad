@@ -507,3 +507,24 @@ body.placing>header,body.placing footer>.row{display:none}
 #bpm{font-size:32px;font-weight:800;text-align:center}
 }
 
+/* preview and player */
+#pvClose{order:-1;flex:none;width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+#pvClose svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pvHead>div{flex:1;min-width:0}
+#pvBody .frame{border:0!important;background:transparent!important;padding:0;margin-top:20px}
+#pvBody .frame>.sec{display:flex;align-items:center;gap:8px;font:800 13px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)!important}
+#pvBody .frame>.sec::before{content:'';width:4px;height:17px;border-radius:2px;background:var(--k,var(--mut))}
+@media (max-width:899.98px){
+#pvKey .pickBtn,#pvKey select,#pvBass,#pvKey>button{min-height:42px}
+#pvMap button{width:44px;height:44px}
+#pvAudio #auCtl{flex-wrap:wrap;justify-content:center;column-gap:28px;row-gap:8px}
+#pvAudio #auCtl>*{order:4}
+#pvAudio #auSeek{order:1;flex:1 1 60%}
+#pvAudio #auTime{order:2}
+#pvAudio #auCtl::after{content:'';order:3;flex-basis:100%}
+#pvAudio #auCtl button,#pvAudio #auCtl select{width:auto;min-width:52px;height:46px;padding:0 10px;border-radius:14px}
+#pvAudio #auCtl #auPlay{order:5;width:60px;height:60px;border-radius:50%;background:var(--accent-fill);color:var(--on);border-color:transparent;font-size:20px}
+#pvAudio #auCtl>button:not(#auPlay){order:6}
+#pvAudio #auCtl>button:not(#auPlay):not(:last-child){order:4}
+#pvAudio #auCtl #auRate{order:4}
+}
