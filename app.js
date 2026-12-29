@@ -22,7 +22,12 @@ function matches(){
 }
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const SEC={Intro:['I','#2b858c'],Verse:['V','#5b55a8'],Prechorus:['Pc','#917019'],Chorus:['C','#a2491e'],Refrain:['Rf','#3b7a50'],Bridge:['B','#9c4c6a'],Interlude:['It','#2469b0'],Instrumental:['Is','#66731c'],Turnaround:['Ta','#7d3d9e'],Breakdown:['Bd','#53647c'],Vamp:['Vp','#8d3636'],Tag:['Tg','#c25a0c'],Outro:['O','#12806a'],Ending:['E','#285d7c']};
-document.head.append(Object.assign(document.createElement('style'),{textContent:Object.entries(SEC).map(([n,[,c]])=>`.k-${n}{--k:${c}}`).join('')}));
+// Ready-made shades of a section colour for browsers without color-mix() (Chrome < 111, e.g. Android 5); used in style.css
+function kFallback(hex){
+  const v=parseInt(hex.slice(1),16),rgb=[v>>16,v>>8&255,v&255],lift=p=>`rgb(${rgb.map(x=>Math.round(x+(255-x)*p))})`;
+  return `--k45:${lift(.45)};--k68:${lift(.68)};--kbg:rgba(${rgb},.14);--kglow:rgba(${rgb},.45)`;
+}
+document.head.append(Object.assign(document.createElement('style'),{textContent:Object.entries(SEC).map(([n,[,c]])=>`.k-${n}{--k:${c};${kFallback(c)}}`).join('')}));
 const secClass=s=>{const x=s.slice(1).toLowerCase().replace(/^pre[- ]/,'pre'),n=Object.keys(SEC).find(k=>x.startsWith(k.toLowerCase()));return n?'sec k-'+n:'c'};
 /* структура пісні */
 let spots=[],groupOf=[],mapKey='',curG=-1,pin=-1;

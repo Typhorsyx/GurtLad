@@ -381,3 +381,28 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
 :root[data-theme="dark"]{--sing:#ff86bd}
 #pvBody .sing{align-self:flex-start;background:linear-gradient(90deg,var(--ink) var(--a),var(--sing) var(--b),var(--sing) var(--c),var(--ink) var(--d));-webkit-background-clip:text;background-clip:text;color:transparent}
 #pvBody .ln.sing{width:fit-content;max-width:100%}
+
+/* Old browsers without color-mix() (Chrome < 111, e.g. a tablet on Android 5): the same colours, simpler. Newer browsers skip this block. */
+@supports not (color:color-mix(in srgb,red,blue)){
+  :root{--kl:var(--k)}
+  .sec{color:var(--k)}
+  #secList i,#map button,#pvMap button{border:2.5px solid var(--k)}
+  #map button.cur,#pvMap button.cur{box-shadow:0 0 0 3px var(--kglow)}
+  #pvBody .frame{border:2px solid var(--k);background:var(--kbg)}
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]) .sec{color:var(--k45)}
+    :root:not([data-theme="light"]) :is(#secList i,#map button,#pvMap button,#pvBody .frame){border-color:var(--k45)}
+    :root:not([data-theme="light"]) #pv .sec{color:var(--k68)}
+    :root:not([data-theme="light"]) #pv :is(#pvMap button,.frame){border-color:var(--k68)}
+  }
+  :root[data-theme="dark"] .sec{color:var(--k45)}
+  :root[data-theme="dark"] :is(#secList i,#map button,#pvMap button,#pvBody .frame){border-color:var(--k45)}
+  :root[data-theme="dark"] #pv .sec{color:var(--k68)}
+  :root[data-theme="dark"] #pv :is(#pvMap button,.frame){border-color:var(--k68)}
+  .n{color:var(--mut)}
+  .aura i{background:radial-gradient(closest-side,var(--c),transparent)}
+  .sg b.now,.sg b.soon{color:var(--gl)}
+  #pvKey .pickBtn.good{box-shadow:0 0 0 2px var(--a1)}
+  .pickRow.good{background:var(--key)}
+  #pvAudio input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+}
