@@ -388,10 +388,10 @@ function start(delay,base){
   push({song:JSON.stringify({title:$('pvTitle').textContent,sub:$('pvSub').textContent,text,tm}),run:true,at:Math.round((base||srv())+(delay||3000)),from:0});
 }
 function stop(){push({run:false})}
-/* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), C1 exactly at the song start, section notes ONE BAR BEFORE the section.
-   Ableton names: B0 (35) stop, C1 (36) start, C#1 (37) 1st section, D1 (38) 2nd section and so on. */
+/* Ableton sends notes through a virtual MIDI port (loopMIDI "CUES"), C1 exactly at the song start, section notes exactly AT the section start (on its locator), so jumping to a locator plays them too.
+   Ableton names: B0 (35) stop, C1 (36) start, C#1 (37) 1st section, D1 (38) 2nd section and so on up to B3 (71), 35 sections. */
 let midi=null,binding=false,lastC1=0;
-/* notes from C3 (60) up name a song; the links note -> song id stay on the leader's computer */
+/* notes from C4 (72) up name a song; the links note -> song id stay on the leader's computer */
 function songNote(note){
   const links=load('liveNotes',{});
   if(binding){
@@ -411,7 +411,7 @@ const barSec=()=>{const bpm=parseFloat(String(S.bpm).replace(',','.')),[num,den]
 function onMidi(e){
   const [status,note,velocity]=e.data;
   if((status&0xf0)!==0x90||!velocity||!lv?.host)return;
-  if(note>=60){
+  if(note>=72){
     /* the song note and C1 sit together and may arrive in either order */
     if(songNote(note)&&srv()-lastC1<300)start(1,lastC1);
     return;
@@ -423,8 +423,8 @@ function onMidi(e){
   const head=$('pvBody').querySelectorAll('.frame')[note-37]?.firstElementChild;
   if(!head||head.dataset.ci===undefined)return say(T('lvNoSec'));
   for(let i=+head.dataset.ci;i<lv.tm.length;i++)if(lv.tm[i]!=null){
-    /* the section starts at the bar line at or just before its first chord */
-    push({at:Math.round(srv()+bar*1000),from:Math.floor(lv.tm[i]/bar+.15)*bar});break;
+    /* switch at once; the section starts at the bar line before its first chord (a mark tapped up to 0.4 bar early still counts for the next bar) */
+    push({at:Math.round(srv()),from:Math.floor(lv.tm[i]/bar+.4)*bar});break;
   }
 }
 async function ableton(){
