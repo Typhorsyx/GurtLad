@@ -2,7 +2,7 @@
   "appId": "com.typhorsyx.songeditor",
   "appName": "Song Editor",
   "webDir": "www",
-  "backgroundColor": "#fbe5da",
+  "backgroundColor": "#f6f7f9",
   "android": {
     "allowMixedContent": false
   }

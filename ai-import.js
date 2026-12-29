@@ -153,7 +153,7 @@ function showAi(){
   const prov=options(Object.keys(AI_NAMES).map(k=>[k,AI_NAMES[k]]),aiCfg.p),model=el('input',{placeholder:T('aiModel'),autocomplete:'off'}),key=el('input',{type:'password',placeholder:T('aiKey'),autocomplete:'off'}),base=el('input',{placeholder:T('aiBase'),autocomplete:'off'});
   const rem=el('input',{type:'checkbox',checked:aiCfg.remember}),forget=el('button',{textContent:T('aiForget')});
   const fill=()=>{model.value=aiCfg.model[aiCfg.p]||'';model.placeholder=T('aiModel')+' ('+AI_DEF[aiCfg.p]+')';key.value=aiCfg.key[aiCfg.p]||'';base.value=aiCfg.base||'';base.hidden=aiCfg.p!=='compat';rem.checked=aiCfg.remember};
-  const warnBase=()=>{if(aiCfg.p==='compat'){try{aiBaseUrl();base.style.removeProperty('border-color')}catch(e){base.style.setProperty('border-color','#d33','important');say(T('aiHttps'))}}};
+  const warnBase=()=>{if(aiCfg.p==='compat'){try{aiBaseUrl();base.style.removeProperty('border-color')}catch(e){base.style.setProperty('border-color','var(--danger)','important');say(T('aiHttps'))}}};
   prov.onchange=()=>{aiCfg.p=prov.value;saveCfg();fill()};
   model.oninput=()=>{aiCfg.model[aiCfg.p]=model.value;saveCfg()};
   key.oninput=()=>{aiCfg.key[aiCfg.p]=key.value;if(aiCfg.remember)aiKeyPut(aiCfg.p,key.value.trim()).catch(()=>say(T('fail')))};

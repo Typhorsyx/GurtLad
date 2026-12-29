@@ -21,16 +21,17 @@ function matches(){
   return res;
 }
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const SEC={Intro:['I','#2b858c'],Verse:['V','#5b55a8'],Prechorus:['Pc','#917019'],Chorus:['C','#a2491e'],Refrain:['Rf','#3b7a50'],Bridge:['B','#9c4c6a'],Interlude:['It','#2469b0'],Instrumental:['Is','#66731c'],Turnaround:['Ta','#7d3d9e'],Breakdown:['Bd','#53647c'],Vamp:['Vp','#8d3636'],Tag:['Tg','#c25a0c'],Outro:['O','#12806a'],Ending:['E','#285d7c']};
+const SEC={Intro:['I'],Verse:['V'],Prechorus:['Pc'],Chorus:['C'],Refrain:['Rf'],Bridge:['B'],Interlude:['It'],Instrumental:['Is'],Turnaround:['Ta'],Breakdown:['Bd'],Vamp:['Vp'],Tag:['Tg'],Outro:['O'],Ending:['E']};
 // Weak or old device (no color-mix(), or 2 GB of memory and less): no moving background, blur or animations
 const LITE=!(window.CSS&&CSS.supports&&CSS.supports('color','color-mix(in srgb,red,blue)'))||navigator.deviceMemory<=2;
 if(LITE)document.documentElement.classList.add('lite');
 // Ready-made shades of a section colour for browsers without color-mix() (Chrome < 111, e.g. Android 5); used in style.css
 function kFallback(hex){
+  if(!/^#[0-9a-f]{6}$/i.test(hex))return '';
   const v=parseInt(hex.slice(1),16),rgb=[v>>16,v>>8&255,v&255],lift=p=>`rgb(${rgb.map(x=>Math.round(x+(255-x)*p))})`;
   return `--k45:${lift(.45)};--k68:${lift(.68)};--kbg:rgba(${rgb},.14);--kglow:rgba(${rgb},.45)`;
 }
-document.head.append(Object.assign(document.createElement('style'),{textContent:Object.entries(SEC).map(([n,[,c]])=>`.k-${n}{--k:${c};${kFallback(c)}}`).join('')}));
+document.head.append(Object.assign(document.createElement('style'),{textContent:Object.keys(SEC).map(n=>`.k-${n}{--k:var(--sec-${n});${kFallback(getComputedStyle(document.documentElement).getPropertyValue('--sec-'+n).trim())}}`).join('')}));
 const secClass=s=>{const x=s.slice(1).toLowerCase().replace(/^pre[- ]/,'pre'),n=Object.keys(SEC).find(k=>x.startsWith(k.toLowerCase()));return n?'sec k-'+n:'c'};
 /* структура пісні */
 let spots=[],groupOf=[],mapKey='',curG=-1,pin=-1;
@@ -273,9 +274,22 @@ function section(name){
   btn(row,T('titleOnly'),()=>add(key));btn(row,T('cancel'),closePick);
   box.hidden=false;$('secs').hidden=true;$('pane').classList.add('picking');$('pane').scrollTop=0;
 }
-Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['Search','Пошук'],fmt:['Format','Формат'],copy:['Copy','Копія'],settings:['Settings','Налаштування'],oLang:['Language','Мова'],oTheme:['Theme','Тема'],tAuto:['Auto','Авто'],tLight:['Light','Світла'],tDark:['Dark','Темна'],oSize:['Text size','Розмір тексту'],gTool:['Top buttons','Верхні кнопки'],gEditor:['Editor','Редактор'],gPanel:['Bottom panel','Нижня панель'],gSecs:['Section buttons','Кнопки секцій'],oUndo:['Undo and redo','Назад і вперед'],oLabels:['Button captions','Підписи кнопок'],oMap:['Song structure','Структура пісні'],oAuto:['Auto-format after insert','Автоформат після вставки'],oNote:['! Note button','Кнопка «! Ремарка»']});
-const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:true,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
+Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['Search','Пошук'],fmt:['Format','Формат'],copy:['Copy','Копія'],settings:['Settings','Налаштування'],oLang:['Language','Мова'],oTheme:['Theme','Тема'],oSize:['Text size','Розмір тексту'],gTool:['Top buttons','Верхні кнопки'],gEditor:['Editor','Редактор'],gPanel:['Bottom panel','Нижня панель'],gSecs:['Section buttons','Кнопки секцій'],oUndo:['Undo and redo','Назад і вперед'],oLabels:['Button captions','Підписи кнопок'],oMap:['Song structure','Структура пісні'],oAuto:['Auto-format after insert','Автоформат після вставки'],oNote:['! Note button','Кнопка «! Ремарка»']});
+const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:false,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
 const baseTheme=document.documentElement.getAttribute('data-theme');
+// Theme list: id -> [English, Українська]. Colours of each theme are one block in style.css
+const THEMES={auto:['System','Як у системі'],light:['Light','Світла'],dark:['Dark','Темна'],stage:['Stage','Сцена'],ocean:['Ocean','Океан'],forest:['Forest','Ліс'],sunset:['Sunset','Захід']};
+const sysDark=matchMedia('(prefers-color-scheme:dark)');
+let liveList=[],liveWhite=.12;
+function applyTheme(){
+  const own=cfg.theme!=='auto'&&Object.prototype.hasOwnProperty.call(THEMES,cfg.theme),el0=document.documentElement;
+  el0.setAttribute('data-theme',own?cfg.theme:baseTheme||(sysDark.matches?'dark':'light'));
+  const cs=getComputedStyle(el0),v=k=>cs.getPropertyValue(k).trim();
+  el0.setAttribute('data-scheme',v('--scheme')||'light');
+  liveList=v('--live').split(',').map(x=>x.trim()).filter(Boolean);liveWhite=+v('--live-white')||.12;
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta&&v('--bg'))meta.content=v('--bg');
+}
+sysDark.addEventListener('change',applyTheme);
 function applyCfg(){
   const show=(e,v)=>e.classList.toggle('off',!v),root=document.documentElement;
   show($('undo'),cfg.undo);show($('redo'),cfg.undo);
@@ -283,7 +297,7 @@ function applyCfg(){
   show($('note').parentNode,cfg.note);show($('usedRow'),cfg.used);show($('mine').parentNode,cfg.mine);
   ['labels','slash','color'].forEach(k=>document.body.classList.toggle('no-'+k,!cfg[k]));
   Object.keys(SEC).forEach((n,i)=>show($('secList').children[i],!cfg.hidden.includes(n)));
-  const th=cfg.theme==='auto'?baseTheme:cfg.theme;th?root.setAttribute('data-theme',th):root.removeAttribute('data-theme');
+  applyTheme();
   root.style.setProperty('--fs',cfg.fs+'px');$('gear').setAttribute('aria-label',T('settings'));
 }
 function saveCfg(k,v){cfg[k]=v;store('cfg',cfg);applyCfg();paint()}
@@ -294,7 +308,7 @@ function renderSet(){
   const head=k=>box.append(el('h3',{textContent:T(k)}));
   const check=(label,on,fn)=>{const c=el('input',{type:'checkbox',checked:on});c.onchange=()=>fn(c.checked);row(label,c)};
   const flags=list=>list.forEach(([k,label])=>check(T(label),cfg[k],v=>saveCfg(k,v)));
-  const theme=options([['auto',T('tAuto')],['light',T('tLight')],['dark',T('tDark')]],cfg.theme);theme.onchange=()=>saveCfg('theme',theme.value);row(T('oTheme'),theme);
+  const theme=options(Object.entries(THEMES).map(([k,v])=>[k,v[lg?1:0]]),cfg.theme);theme.id='theme';theme.onchange=()=>saveCfg('theme',theme.value);row(T('oTheme'),theme);
   const size=el('input',{type:'range',min:12,max:20});size.value=cfg.fs;size.oninput=()=>saveCfg('fs',+size.value);row(T('oSize'),size);
   head('gTool');flags([['undo','oUndo'],['sBtn','sBtn'],['fmt','fmt'],['pvBtn','pvBtn'],['clear','clear'],['labels','oLabels']]);
   head('gEditor');flags([['shift','oShift'],['map','oMap'],['auto','oAuto'],['withText','withText']]);
@@ -585,11 +599,11 @@ function pianoSvg(c,forced){
   if(c.bass===c.root)notes=c.ints.map(i=>c.root+i>23?c.root+i-12:c.root+i);
   else notes=[c.bass,...pcs.filter(p=>p!==c.bass).map(p=>c.bass+(p-c.bass+12)%12)];
   if(forced)notes=forced;
-  const fill=(n,plain)=>n===notes[0]?'#e0527d':notes.includes(n)?'#f39b6d':plain;
+  const fill=(n,plain)=>n===notes[0]?'var(--dg-root)':notes.includes(n)?'var(--dg-note)':plain;
   let white='',black='',w=0;
   for(let n=0;n<24;n++){
-    if([1,3,6,8,10].includes(n%12))black+=`<rect x="${w*20-6}" width="12" height="52" rx="2" fill="${fill(n,'#2b2233')}" stroke="#2b2233"/>`;
-    else white+=`<rect x="${w++*20}" width="20" height="84" rx="3" fill="${fill(n,'#fff')}" stroke="#6b5a70"/>`;
+    if([1,3,6,8,10].includes(n%12))black+=`<rect x="${w*20-6}" width="12" height="52" rx="2" style="fill:${fill(n,'var(--dg-black)')};stroke:var(--dg-black)"/>`;
+    else white+=`<rect x="${w++*20}" width="20" height="84" rx="3" style="fill:${fill(n,'var(--dg-white)')};stroke:var(--dg-edge)"/>`;
   }
   const names=(c.flats?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' ');
   return `<svg viewBox="-1 -1 282 86">${white}${black}</svg><small>${[...notes].sort((a,b)=>a-b).map(n=>names[n%12]).join(' · ')}</small>`;
@@ -787,20 +801,16 @@ document.addEventListener('keydown',e=>{
 
 /* перелив кольорів: блакитний, бірюза, лайм, пурпур, персик. У кожному рядку 3 кольори фону та світіння */
 D.oShift=['Color-shifting background','Перелив кольорів фону'];
-const HUES={
-  dark:['3a6cb0 7650b0 252b4d 94d2ff','17888c 8a5596 223244 6cf5dc','2f9a86 4a6cc0 213247 a6f5a0','7448bc b04c8c 2d2450 e0b0ff','b8686c 5e5cb0 342a48 ffc09c'],
-  light:['a6d2ff d6bfff f4f7ff 1668d6','99ede2 ffcdb5 f5fcfb 007f72','d8f696 aedcff fbfdf2 4a7a00','d0b2ff ffbfe0 fbf6ff 8636d0','ffcaa8 aeeee4 fff9f5 cf5712']
-};
-const PROPS=['--g1','--g2','--g3','--gl'],SEG=11000,sysDark=matchMedia('(prefers-color-scheme:dark)'),still=matchMedia('(prefers-reduced-motion:reduce)');
+const PROPS=['--g1','--g2','--g3','--gl'],SEG=11000,still=matchMedia('(prefers-reduced-motion:reduce)');
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
 /* легкий фон: крихітне полотно, розтягнуте на екран (розмиття безкоштовне) */
 const canvases=[document.body,$('pv')].map(h=>{const c=document.createElement('canvas');c.className='bg';c.setAttribute('aria-hidden','true');h.prepend(c);return c});
 let glowColor='';
 function shiftColors(){
-  if(document.hidden)return;const root=document.documentElement,off=LITE||!cfg.shift;
+  if(document.hidden)return;const root=document.documentElement,off=LITE||!cfg.shift||!liveList.length;
   root.classList.toggle('calm',off);
   if(off){$('pv').style.removeProperty('--gl');glowColor='';return}
-  const th=root.getAttribute('data-theme'),dark=th==='dark'||(th!=='light'&&sysDark.matches),list=HUES[dark?'dark':'light'];
+  const list=liveList;
   const now=Date.now(),pos=now/SEG,i=Math.floor(pos)%list.length,f=pos%1,k=f*f*(3-2*f),a=list[i].split(' '),b=list[(i+1)%list.length].split(' ');
   const col=a.map((h,n)=>{const x=rgb(h),y=rgb(b[n]);return x.map((v,j)=>Math.round((v+(y[j]-v)*k)/2)*2).join(',')});
   const open=!$('pv').hidden,c=canvases[open?1:0],g=c.getContext('2d'),w=48,h=Math.round(w*innerHeight/Math.max(innerWidth,1))||96;
@@ -810,12 +820,13 @@ function shiftColors(){
   const blob=(x,y,r,rgbText,al)=>{const q=g.createRadialGradient(x*w,y*h,0,x*w,y*h,r*size);q.addColorStop(0,`rgba(${rgbText},${al})`);q.addColorStop(.45,`rgba(${rgbText},${al*.7})`);q.addColorStop(1,`rgba(${rgbText},0)`);g.fillStyle=q;g.fillRect(0,0,w,h)};
   blob(.1+.3*Math.sin(s/6),.08+.17*Math.cos(s/8),.68,col[0],1);
   blob(.9-.3*Math.sin(s/9),.92-.17*Math.cos(s/7),.68,col[1],1);
-  const white=dark?.12:.92;
+  const white=liveWhite;
   blob(.5+.5*Math.sin(s/5),.36+.22*Math.cos(s/6.5),.36,'255,255,255',white);
   blob(.25+.35*Math.cos(s/7),.74+.17*Math.sin(s/4.5),.28,'255,255,255',white);
   if(open&&col[3]!==glowColor&&now%500<70){glowColor=col[3];$('pv').style.setProperty('--gl','rgb('+glowColor+')')}
 }
-if(!cfg.v){cfg.v=2;cfg.theme='light';store('cfg',cfg);applyCfg()}
+// v3: the moving background is off by default, also for existing users (once); the chosen theme is kept
+if(!(cfg.v>=3)){cfg.v=3;cfg.shift=false;store('cfg',cfg);applyCfg()}
 (function loop(){shiftColors();setTimeout(loop,66)})();
 
 setTimeout(()=>{
@@ -1080,7 +1091,7 @@ function buildOpt(){
   [['pvMapOn','showMap'],['pvTapPlay','tapPlay']].forEach(([field,label])=>{const c=el('input',{type:'checkbox',id:field,checked:cfg[field]!==false});c.onchange=()=>{cfg[field]=c.checked;save();buildPvMap()};row(T(label),c)});
   const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
   const nm=el('input',{type:'checkbox',id:'pvNoM',checked:!!cfg.bassNoM});nm.onchange=()=>{cfg.bassNoM=nm.checked;save();if(cfg.bass)redrawPv()};row(T('bassNoM'),nm);
-  const col=options(Object.entries(SING_C).map(([k,v])=>[k,v[lg?3:2]]),$('pv').dataset.sing);col.id='singColor';col.onchange=()=>{cfg.singC=col.value;save();singColor()};row(T('singC'),col);
+  const col=options(Object.entries(SING_C).map(([k,v])=>[k,v[lg?1:0]]),$('pv').dataset.sing);col.id='singColor';col.onchange=()=>{cfg.singC=col.value;save();singColor()};row(T('singC'),col);
   h('trH');
   const lang=options([['',T('trOff')],['uk','Українською'],['en','English'],['es','Español']],cfg.tr||'');lang.id='trLang';
   lang.onchange=()=>{cfg.tr=lang.value;save();$('pvBody').querySelectorAll('.trEdit').forEach(x=>x.remove());applyTr()};row(T('trH'),lang);
@@ -1478,9 +1489,6 @@ $('pvBtn').addEventListener('click',()=>{moreOpen=!SY.times.some(v=>v!=null);ren
     if(e.shiftKey&&a===first){e.preventDefault();last.focus()}
     else if(!e.shiftKey&&a===last){e.preventDefault();first.focus()}
   });
-  const meta=document.querySelector('meta[name="theme-color"]'),dm=matchMedia('(prefers-color-scheme:dark)');
-  const tc=()=>{const th=document.documentElement.getAttribute('data-theme'),dark=th==='dark'||(th!=='light'&&dm.matches);if(meta)meta.content=dark?'#271f3d':'#fbe5da'};
-  tc();dm.addEventListener('change',tc);new MutationObserver(tc).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
 
 /* кнопка «Бас» у перегляді */
@@ -1537,9 +1545,7 @@ function sing(i,tm,t){
   }
 }
 /* колір підсвітки слів */
-const SING_C={blue:['#1c5fd0','#8ec5ff','Blue','Синій'],teal:['#00707a','#6fe3e0','Turquoise','Бірюзовий'],violet:['#6a3fc4','#c6a8ff','Violet','Фіолетовий'],amber:['#a85400','#ffc066','Amber','Бурштиновий'],green:['#2d7a2d','#9be58f','Green','Зелений'],rose:['#c4146a','#ff86bd','Raspberry','Малиновий']};
-const darkCss=(sel,c)=>`@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) ${sel}{--sing:${c}}}:root[data-theme="dark"] ${sel}{--sing:${c}}`;
-document.head.append(el('style',{textContent:Object.entries(SING_C).map(([k,[l,d]])=>{const sel=`#pv[data-sing="${k}"]`;return sel+`{--sing:${l}}`+darkCss(sel,d)}).join('')}));
+const SING_C={blue:['Blue','Синій'],teal:['Turquoise','Бірюзовий'],violet:['Violet','Фіолетовий'],amber:['Amber','Бурштиновий'],green:['Green','Зелений'],rose:['Raspberry','Малиновий']};
 function singColor(){$('pv').dataset.sing=SING_C[cfg.singC]?cfg.singC:'blue'}
 singColor();
 D.singC=['Highlight color','Колір підсвітки'];
