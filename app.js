@@ -441,23 +441,27 @@ function deleteSong(e){
 function renderList(){
   const box=$('libList'),q=$('libQ').value.trim().toLowerCase();box.innerHTML='';
   const button=(label,onclick,cls='')=>el('button',{textContent:label,onclick,className:cls});
-  const found=sorted().filter(e=>(nameOf(e)+'\n'+(e.notes.author||'')+'\n'+e.text).toLowerCase().includes(q));
+  let found=sorted().filter(e=>(nameOf(e)+'\n'+(e.notes.author||'')+'\n'+e.text).toLowerCase().includes(q));
+  if(libSort==='all')found.sort((a,b)=>lib.indexOf(b)-lib.indexOf(a));
+  if(libSort==='recent')found=found.filter(e=>Date.now()-e.updated<6048e5).sort((a,b)=>b.updated-a.updated);
+  drawChips();
   if(!found.length)box.append(el('p',{textContent:T('none')}));
   found.forEach(e=>{
     if(rowState.id===e.id&&rowState.type==='edit'){
       const input=el('input',{value:nameOf(e),maxLength:120});const who=el('input',{value:e.notes.author||'',placeholder:T('author'),maxLength:120});
       const save=()=>{const name=input.value.trim(),a=who.value.trim();if(name){if(e.id===curId){S.author=a;$('nAuthor').value=a}else e.notes.author=a}renameSong(e,name)};
       input.onkeydown=who.onkeydown=k=>{if(k.key==='Enter')save()};who.style.setProperty('margin-top','8px','important');
-      box.append(el('div',{className:'songEdit'},input,who,el('div',{className:'row'},button(T('saveName'),save,'on'),button(T('cancel'),()=>setRow('','')))));return;
+      box.append(el('div',{className:'songEdit'},input,who,el('div',{className:'row'},button(T('saveName'),save,'on'),button(T('cancel'),()=>setRow('',''))),el('div',{className:'row'},button(T('delSong'),()=>setRow(e.id,'del'),'danger'))));return;
     }
     if(rowState.id===e.id){
       box.append(el('div',{className:'songEdit'},el('b',{textContent:nameOf(e)}),el('div',{textContent:T('delAsk')}),el('div',{className:'row'},button(T('delSong'),()=>deleteSong(e),'danger'),button(T('cancel'),()=>setRow('','')))));return;
     }
-    const info=(e.notes.author?e.notes.author+' · ':'')+KEYS[e.key[1]][e.key[0]]+(e.key[1]?'m':'')+' · '+e.notes.bpm+' BPM'+(e.id===curId?' · '+T('opened'):'');
-    const pickSong=el('button',{className:e.id===curId?'song on':'song',onclick:()=>{snap();openSong(e);closeLib()}},nameOf(e),el('small',{textContent:info}));
-    const edit=button('✎',()=>setRow(e.id,'edit')),del=button('🗑',()=>setRow(e.id,'del'));
-    edit.setAttribute('aria-label',T('rename'));del.setAttribute('aria-label',T('delSong'));
-    box.append(el('div',{className:'songRow'},pickSong,edit,del));
+    const info=(e.notes.author?e.notes.author+' · ':'')+e.notes.bpm+' BPM · '+e.notes.sig+' · '+(e.id===curId?T('opened'):ago(e.updated));
+    const key=KEYS[e.key[1]][e.key[0]]+(e.key[1]?'m':'');
+    const pickSong=el('button',{className:e.id===curId?'song on':'song',onclick:()=>{snap();openSong(e);closeLib()}},el('i',{textContent:key}),el('span',{},nameOf(e),el('small',{textContent:info})));
+    const edit=button('⋯',()=>setRow(e.id,'edit'));
+    edit.setAttribute('aria-label',T('rename')+' / '+T('delSong'));
+    box.append(el('div',{className:'songRow'},pickSong,edit));
   });
 }
 function showForm(open){$('libForm').hidden=!open;$('libNew').hidden=open;$('libName').value='';$('libAuthor').value='';$('libAuthor').placeholder=T('author');if(open)$('libName').focus()}
@@ -1308,8 +1312,9 @@ Object.assign(D,{ex:['Export','Експорт'],im:['Import','Імпорт'],sel
 const downloads=window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
 const ioButton=(key,onclick,className='')=>el('button',{textContent:T(key),onclick,className});
 function io(view){
-  const box=$('ioBox');box.hidden=!view;box.innerHTML='';$('libForm').hidden=true;
+  const box=$('ioBox');box.hidden=!view;box.innerHTML='';box.dataset.view=view||'';$('libForm').hidden=true;
   ['libNew','ioRow','libQ','libHint','libList'].forEach(i=>$(i).hidden=!!view);
+  if(typeof homeSync==='function')homeSync();
 }
 function showExport(){
   snap();io('ex');const box=$('ioBox'),chosen=new Set(lib.map(e=>e.id)),checks=[];
@@ -1645,3 +1650,40 @@ let redrawPv=()=>{const y=$('pvBody').scrollTop;openPreview();$('pvBody').scroll
 accBtn.onclick=()=>{cfg.acc=!cfg.acc?'#':cfg.acc==='#'?'b':'';store('cfg',cfg);markAcc();redrawPv()};
 $('pvKey').append(accBtn);markAcc();
 document.head.append(el('style',{textContent:'#setNav button{flex:1;min-width:0;font-size:13px;padding:0 10px;color:var(--mut);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#setNav span{flex:none}@media (max-width:600px){#pvKey{flex-wrap:wrap;gap:6px}#pvKey label,#pvKey label:nth-of-type(2){flex:1 1 40%}#pvKey>button{flex:1 1 auto}}'}));
+
+/* головний екран і нижні вкладки */
+Object.assign(D,{tabSongs:['Songs','Пісні'],tabSets:['Setlists','Списки'],tabFriends:['Friends','Друзі'],fAll:['All','Усі'],fRecent:['Recent','Недавні'],fAz:['A–Z','За абеткою'],more:['More','Ще']});
+var libSort='all';
+function ago(time){
+  const days=Math.round((new Date(time).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5);
+  try{return new Intl.RelativeTimeFormat(lg?'uk':'en',{numeric:'auto'}).format(days,'day')}catch(e){return new Date(time).toLocaleDateString()}
+}
+const chips=el('div',{id:'libChips'}),homeMore=el('button',{id:'libMore',textContent:'⋯'}),tabs=el('nav',{id:'tabs',hidden:true});
+$('libQ').after(chips);$('libClose').before(homeMore);
+homeMore.onclick=()=>homeMore.setAttribute('aria-expanded',$('lib').classList.toggle('more'));
+function drawChips(){
+  chips.innerHTML='';
+  [['all',T('fAll')+' · '+lib.length],['recent',T('fRecent')],['az',T('fAz')]].forEach(([k,label])=>chips.append(el('button',{textContent:label,className:libSort===k?'on':'',onclick:()=>{libSort=k;renderList()}})));
+}
+const openLib=()=>$('libBtn').click(),rowButton=key=>{openLib();const f=key==='sets'?setsBtn:$('frBtn');f&&f.click()};
+[['songs','tabSongs',openLib],['sets','tabSets',()=>rowButton('sets')],['friends','tabFriends',()=>rowButton('friends')],['set','settings',()=>{if($('lib').hidden)openLib();$('gear').click()}]].forEach(([id,key,go])=>{
+  const b=el('button',{onclick:()=>{closeSet();go();homeSync()}});b.dataset.tab=id;b.dataset.key=key;tabs.append(b);
+});
+document.body.append(tabs);
+function homeSync(){
+  const view=$('ioBox').dataset.view||'',tab=!$('set').hidden?'set':/^(set)/.test(view)?'sets':/^(fr|profile|send|team|inv)/.test(view)?'friends':'songs';
+  tabs.hidden=$('lib').hidden&&$('set').hidden;
+  document.body.classList.toggle('home',!tabs.hidden);
+  for(const b of tabs.children){b.textContent=T(b.dataset.key);b.classList.toggle('on',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
+  tabs.children[2].hidden=!$('frBtn');
+  tabs.children[2].classList.toggle('dot',$('libBtn').classList.contains('dot'));
+  $('libTitle').textContent=T(tab==='sets'?'tabSets':tab==='friends'?'tabFriends':'tabSongs');
+  homeMore.hidden=!!view;homeMore.setAttribute('aria-label',T('more'));
+}
+const homeWatch=new MutationObserver(homeSync);
+['lib','set'].forEach(i=>homeWatch.observe($(i),{attributes:true,attributeFilter:['hidden']}));
+homeWatch.observe($('libBtn'),{attributes:true,attributeFilter:['class']});
+$('lang').addEventListener('change',()=>setTimeout(()=>{if(!$('lib').hidden){$('libNew').textContent=T('newSong');$('libQ').placeholder=T('libQ');renderList()}homeSync()}));
+$('libBtn').addEventListener('click',()=>{$('lib').classList.remove('more');homeMore.setAttribute('aria-expanded','false');homeSync()});
+$('libBtn').innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>';
+addEventListener('load',openLib);

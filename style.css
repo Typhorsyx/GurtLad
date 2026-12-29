@@ -449,3 +449,33 @@ body.placing .tool span{display:none}body.placing .tool{min-height:36px}
 .lite .aura{display:none}
 .lite .sg b.now,.lite .sg b.soon{box-shadow:none;text-shadow:none;transform:none}
 .lite .sg b.now{background:var(--hit)}
+
+/* home screen and bottom tabs */
+#set{z-index:21}
+#tabs{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;display:flex;gap:4px;padding:8px 8px calc(8px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));background:var(--bg);border-top:1px solid var(--line)}
+#tabs[hidden],#tabs button[hidden],#libMore[hidden]{display:none}
+#tabs button{flex:1;min-width:0;min-height:48px;padding:0 4px;background:transparent;border-color:transparent;color:var(--mut);font-size:13px;box-shadow:none}
+#tabs button.on{background:var(--soft);color:var(--soft-ink);font-weight:800}
+#tabs button.dot::after{content:'';display:inline-block;width:8px;height:8px;margin-left:4px;border-radius:50%;background:var(--accent)}
+#lib,#set{background:var(--bg)}
+#lib .sheet,#set .sheet{height:100%;max-height:100%;border-radius:0;animation:none;padding-top:calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px)) + 12px);padding-bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 150px)}
+#lib .opt:first-child{border:0}
+#libTitle,#setTitle{font-size:28px;font-weight:800;margin-right:auto}
+#libClose{display:none}
+#libMore{width:44px;padding:0}
+#lib:not(.more) #ioRow,#ioRow>button:first-child,#frBtn{display:none}
+#ioRow{flex-wrap:wrap}
+#lib #ioRow button{flex:1 1 40%}
+#ioBox[data-view=sets]>button:first-child,#ioBox[data-view=friends]>button:first-child{display:none}
+#libChips{display:flex;gap:8px;margin-top:10px;overflow-x:auto}
+#libChips button{flex:none;border-radius:999px}
+#libQ[hidden]+#libChips{display:none}
+#libHint{text-align:center}
+#lib #libNew{position:fixed;z-index:1;right:max(16px,calc(50% - 244px));bottom:calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)) + 82px);width:auto;min-height:52px;padding:0 22px}
+#lib #libNew[hidden]{display:none}
+#lib .songRow .song{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 52px 10px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-weight:800}
+#lib .songRow .song.on{border:2px solid var(--accent)}
+.song i{flex:none;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--soft);color:var(--soft-ink);font:700 15px 'JetBrains Mono',monospace}
+.song small{font-weight:500;color:var(--mut)}
+#lib .songRow>button:not(.song){margin-left:-52px;background:transparent;border-color:transparent;box-shadow:none;color:var(--mut)}
+
