@@ -1686,7 +1686,7 @@ homeWatch.observe($('libBtn'),{attributes:true,attributeFilter:['class']});
 $('lang').addEventListener('change',()=>setTimeout(()=>{if(!$('lib').hidden){$('libNew').textContent=T('newSong');$('libQ').placeholder=T('libQ');renderList()}homeSync()}));
 $('libBtn').addEventListener('click',()=>{$('lib').classList.remove('more');homeMore.setAttribute('aria-expanded','false');homeSync()});
 $('libBtn').innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>';
-addEventListener('load',openLib);
+addEventListener('load',()=>{if(!matchMedia('(min-width:1100px)').matches)openLib()});
 
 /* редактор: вузький екран (широкий лишається як був, це етап 5) */
 D.pvBtn=['Play','Грати'];D.vSong=['Text','Текст'];D.vNotes=['Sound & tempo','Звук і темп'];
@@ -1722,3 +1722,22 @@ renderKeys=function(){
   baseSetSub();
   if(playing)$('pvSub').textContent+=' · '+(playing.i+1)+(lg?' з ':' of ')+playing.set.items.length+(lg?' у списку':' in setlist');
 };
+
+/* ПК: бічна панель з піснями (від 1100px) */
+const PC=matchMedia('(min-width:1100px)');
+const side=el('aside',{id:'side'}),sideNew=el('button',{className:'on',onclick:()=>{openLib();showForm(true)}}),sideQ=el('input',{type:'search'}),sideList=el('div',{id:'sideList'}),sideFoot=el('div',{id:'sideFoot'});
+const sideLink=go=>{const b=el('button',{onclick:go});sideFoot.append(b);return b};
+const sideSets=sideLink(()=>rowButton('sets')),sideFr=sideLink(()=>rowButton('friends')),sideMore=sideLink(()=>{openLib();homeMore.click()}),sideSet=sideLink(()=>$('gear').click());
+side.append(el('b',{textContent:'Song Editor'}),sideNew,sideQ,sideList,sideFoot);document.body.append(side);
+let sideKey='';
+function sideSync(){
+  if(!PC.matches)return;
+  sideNew.textContent=T('newSong');sideQ.placeholder=T('libQ');sideSets.textContent=T('tabSets');sideFr.textContent=T('tabFriends');sideFr.hidden=!$('frBtn');sideMore.textContent=T('more');sideSet.textContent=T('settings');
+  const q=sideQ.value.trim().toLowerCase(),found=sorted().filter(e=>(nameOf(e)+'\n'+(e.notes.author||'')+'\n'+e.text).toLowerCase().includes(q));
+  const items=found.map(e=>[e.id,nameOf(e)+' · '+KEYS[e.key[1]][e.key[0]]+(e.key[1]?'m':''),e.id===curId]),key=JSON.stringify(items);
+  if(key===sideKey)return;sideKey=key;
+  sideList.replaceChildren(...items.map(([id,label,on])=>el('button',{textContent:label,className:on?'cur':'',onclick:()=>{const e=songOf(id);if(e){snap();openSong(e);sideSync()}}})));
+}
+sideQ.oninput=sideSync;
+['input','change','click'].forEach(n=>document.addEventListener(n,()=>setTimeout(sideSync),true));
+PC.addEventListener('change',sideSync);addEventListener('load',sideSync);

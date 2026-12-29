@@ -528,3 +528,49 @@ body.placing>header,body.placing footer>.row{display:none}
 #pvAudio #auCtl>button:not(#auPlay):not(:last-child){order:4}
 #pvAudio #auCtl #auRate{order:4}
 }
+
+/* other screens */
+#lib #ioBox>button:first-child{width:auto;margin-top:8px}
+#ioBox h3{font-size:22px;font-weight:800;color:var(--ink);margin:14px 0 8px}
+#lib #ioBox .songRow .song{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:12px 16px}
+#lib .songEdit{padding:14px;border-radius:18px}
+#lib button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+#ioBox label.opt,#setBody .opt{margin-top:-1px;padding:6px 14px;min-height:54px;background:var(--panel);border:1px solid var(--line)}
+#setBody h3{margin:20px 4px 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#setBody>.opt:first-child,#setBody h3+.opt{border-radius:18px 18px 0 0}
+#setBody>.opt:has(+h3),#setBody>.opt:last-child{border-radius:0 0 18px 18px}
+#set .opt input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:48px;height:28px;border-radius:14px;background:var(--line);border:0;margin:0;cursor:pointer}
+#set .opt input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .2s}
+#set .opt input[type=checkbox]:checked{background:var(--accent)}
+#set .opt input[type=checkbox]:checked::after{transform:translateX(20px)}
+/* desktop */
+#side{display:none}
+@media (min-width:900px){
+#lib,#set{background:var(--scrim)}
+#lib .sheet,#set .sheet{max-width:640px;height:90%;border-radius:24px;padding-bottom:96px}
+#libClose{display:block}
+#lib #libNew{right:max(32px,calc(50% - 300px))}
+}
+@media (min-width:1100px){
+body{grid-template-columns:260px minmax(0,1fr) clamp(320px,28vw,440px);padding-left:0}
+#side{display:flex;flex-direction:column;gap:8px;grid-column:1;grid-row:1/-1;min-height:0;padding:16px 14px 0;background:var(--panel);border-right:1px solid var(--line)}
+#side>b{font-size:20px;font-weight:800;margin-bottom:4px}
+#side input{width:100%}
+#sideList{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}
+#sideList button,#sideFoot button{flex:none;width:100%;text-align:left;background:transparent;border-color:transparent;box-shadow:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sideList button.cur{background:var(--soft);color:var(--soft-ink);font-weight:800}
+#sideFoot{display:flex;flex-direction:column;padding-bottom:10px}
+#sideFoot button{color:var(--mut)}
+#sideFoot button[hidden]{display:none}
+#nav{grid-column:2/-1}
+#libBtn,#gear{visibility:hidden}
+header,#find,#map,main{grid-column:2}
+footer{grid-column:3}
+body.notes #np{grid-column:2/-1}
+body #tabs{display:none}
+#lib .sheet,#set .sheet{padding-bottom:110px}
+#set{z-index:21}
+}
+.tool svg{flex:none}
+#set .sheet>.opt:nth-child(2){padding:6px 14px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+@media (min-width:1100px){#nums button{min-width:40px;padding:0 8px}}
