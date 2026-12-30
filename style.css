@@ -739,3 +739,36 @@ body #tabs{display:none}
 #themeGrid small{display:block;margin-top:3px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 
 #setBody #themeGrid+.opt{margin-top:12px;border-radius:18px}
+
+/* ролі кнопок: головна (.on) · звичайна · службова · небезпечна; поле вводу не схоже на кнопку */
+button,.on{background-origin:border-box!important}   /* градієнт не повторюється під рамкою */
+input:not([type=range]):not([type=checkbox]),textarea{border-radius:10px;background:var(--sheet);border-color:var(--line);text-align:left}
+#lib #pfEdit:not(.on),#lib #frLink,#lib #fbSyncNow,#lib #fbSignOut{background:transparent;border-color:transparent;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+#lib #fbSignOut,#lib button.danger{color:var(--danger)}
+#lib button.danger{border-color:transparent;background:transparent}
+#tabs{box-sizing:border-box}#tabs button{flex:1 1 0;padding:0 1px;font-size:clamp(10px,3vw,13px);white-space:nowrap}
+
+/* Live: компактні панелі */
+#pv:not(.keys) #pvKey{display:none}
+#pv #pvKey{flex-wrap:wrap}
+#pvKeyBtn{flex:none;min-height:34px;padding:4px 12px;font-weight:800;white-space:nowrap}
+.pvHead #pvSub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pv #pvAudio{padding-top:6px;padding-bottom:6px}
+#pv #pvAudio #auCtl{display:flex;flex-wrap:nowrap;gap:8px;margin:0}
+#pv #pvAudio #auCtl[hidden]{display:none}
+#pv #pvAudio #auCtl::after{content:none}
+#pv #pvAudio #auCtl>*{order:0}
+#pv #pvAudio #auCtl button{flex:none;width:44px;min-width:44px;height:44px;padding:0;order:2}
+#pv #pvAudio #auCtl #auPlay{order:0;width:48px;height:48px}
+#pv #pvAudio #auSeek{flex:1;min-width:0}
+#pv #auMore{max-height:45vh}
+.aHead{display:block;margin-top:14px;font-weight:800;font-size:13px;color:var(--accent)}
+#auCtl[hidden]~#auMore .aHead{display:none}
+/* Live: чистий екран і замок тональності */
+#pv.focus :is(.pvHead,#pvKey,#setNav,#pvAudio,#liveBar){display:none}
+#pvFocus{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;width:44px;height:44px;padding:0;opacity:.75;background:var(--sheet)}
+#pv:not(.focus) #pvFocus{position:static;flex:none;width:36px;height:36px;min-height:0;opacity:1}
+#pv.keylock #pvKey label:first-of-type{pointer-events:none;opacity:.45}
+#pvLock{flex:none;width:44px;padding:0}
+#pv #liveBar{padding:3px 10px}
+#pv #liveBar button{min-height:34px;padding:3px 14px}

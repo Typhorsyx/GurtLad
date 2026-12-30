@@ -1147,7 +1147,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.4.8';
+const VERSION='2.5.1';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
@@ -1375,7 +1375,7 @@ $('libBtn').addEventListener('click',()=>{io();$('exBtn').textContent=T('ex');$(
 loadAcc();renderTrans();
 
 /* каподастр і тональність лише для перегляду: текст пісні не змінюється */
-Object.assign(D,{pvKeyL:['Key','Тон'],pvCapoL:['Capo','Капо'],noCapo:['No capo','Без капо'],fret:['fret','лад'],shapesL:['shapes','форми'],orig:['original','оригінал']});
+Object.assign(D,{pvKeyL:['Key','Тон'],pvCapoL:['Capo','Capo'],noCapo:['No capo','Без Capo'],fret:['fret','лад'],shapesL:['shapes','форми'],orig:['original','оригінал']});
 function capo(){return SY.capo||0}
 function viewShift(){return SY.view||0}
 function keyName(shift){const [k,m]=keyNow();return spellAcc(KEYS[m][((k+shift)%12+12)%12])+(m?'m':'')}
@@ -1450,7 +1450,7 @@ renderBar=function(){
   rateSel.replaceChildren(...[.5,1,2,3,4,6].map((v,i)=>el('option',{value:v,textContent:T('metRates')[i]})));rateSel.value=SY.rate||1;
   [rateSel.parentNode,volIn.parentNode,nudgeIn.parentNode,hereBtn.parentNode].forEach(e=>e.hidden=!has);
   metBtn.classList.toggle('on',!!SY.met);metBtn.setAttribute('aria-label',T('metName'));metBtn.setAttribute('aria-pressed',!!SY.met);
-  moreBtn.textContent=moreOpen?'▾':'▴';moreBtn.setAttribute('aria-label',T('auPanel'));
+  moreBtn.textContent=moreOpen?'✕':'⚙';moreBtn.setAttribute('aria-label',T('auPanel'));
   volIn.value=SY.vol??60;nudgeIn.value=SY.nudge||0;volL.textContent=T('metVol');nudgeL.textContent=T('metNudge')+' '+(SY.nudge||0)+' ms';
   hereBtn.textContent=T('metHere');autoBtn.textContent=T('metAuto');
   const m=has&&metInfo();if(m&&m.bad&&!rec)$('auInfo').textContent+=' · '+T('metBad');
@@ -1771,3 +1771,44 @@ function themeGrid(select){
   const rowEl=select.closest('.opt');rowEl.hidden=true;rowEl.after(wrap);mark();
 }
 
+
+/* Live: тон, капо, бас та акорди сховані під однією кнопкою в шапці */
+const keyBtn=el('button',{id:'pvKeyBtn'});
+$('pvSet').before(keyBtn);$('pvKey').append($('pvChords'));
+const keysShow=open=>{$('pv').classList.toggle('keys',open);keyBtn.setAttribute('aria-expanded',open);keyBtn.textContent=keyName(viewShift())+(capo()&&!cfg.bass?' · '+capo():'')+(open?' ▴':' ▾')};
+keyBtn.onclick=()=>keysShow(!$('pv').classList.contains('keys'));
+const keysBase=renderKeys;renderKeys=function(){keysBase();keysShow($('pv').classList.contains('keys'))};
+$('pvBtn').addEventListener('click',()=>keysShow(false));
+/* Live: налаштування плеєра згруповані з підписами */
+Object.assign(D,{auGMet:['Metronome','Метроном'],auGFile:['Audio file and speed','Аудіофайл і швидкість'],auGMark:['Chord timing marks','Відмітки акордів'],auFine:['Fine tune','Точніше']});
+const heads=['auGMet','auGFile','auGMark'].map(k=>el('small',{className:'aHead'}));
+volL.parentNode.before(heads[0]);$('auRate').parentNode===hereBtn.parentNode&&$('auAdd').parentNode.before(heads[1],row($('auRate')));
+$('auMark').before(heads[2]);
+const headText=()=>{['auGMet','auGFile','auGMark'].forEach((k,i)=>heads[i].textContent=T(k));$('auGear').textContent=T('auFine')};
+$('lang').addEventListener('change',headText);headText();
+
+/* Live: панелі самі ховаються під час гри; кнопка в кутку повертає їх */
+const focusBtn=el('button',{id:'pvFocus'});$('pv').append(focusBtn);
+let focusAt=Date.now(),wasBusy=false;
+const focusSet=on=>{$('pv').classList.toggle('focus',on);if(on)$('pv').append(focusBtn);else $('pvSet').before(focusBtn);focusBtn.textContent=on?'☰':'⤢';focusBtn.setAttribute('aria-label',on?'Show panels':'Hide panels');focusBtn.setAttribute('aria-pressed',on)};
+const together=()=>$('pv').classList.contains('live')&&!$('pv').classList.contains('wait');
+focusBtn.onclick=()=>{focusAt=Date.now();focusSet(!$('pv').classList.contains('focus'))};
+['pointerdown','input','keydown'].forEach(n=>$('pv').addEventListener(n,e=>{if(!e.target.closest('#pvBody'))focusAt=Date.now()},true));
+/* замок тональності: під час «Разом» увімкнений, поки його не відкрити */
+let lockPick=null;
+const lockBtn=el('button',{id:'pvLock'});$('pvKey').querySelector('label').after(lockBtn);
+const locked=()=>lockPick??together();
+const lockDraw=()=>{const on=locked();$('pv').classList.toggle('keylock',on);lockBtn.textContent=on?'🔒':'🔓';lockBtn.setAttribute('aria-pressed',on);lockBtn.setAttribute('aria-label','Lock key');$('pvView').disabled=on};
+lockBtn.onclick=()=>{lockPick=!locked();lockDraw()};
+$('pvBtn').addEventListener('click',()=>{lockPick=null;focusAt=Date.now();focusSet(false);lockDraw()});
+setInterval(()=>{
+  if($('pv').hidden)return;
+  lockDraw();
+  const busy=!rec&&(!au.paused||together());
+  if(busy&&!wasBusy)focusAt=Date.now();
+  if(!busy&&wasBusy)focusSet(false);
+  wasBusy=busy;
+  const open=$('pv').classList.contains('keys')||moreOpen||(typeof binding!=='undefined'&&binding);
+  if(busy&&!open&&Date.now()-focusAt>6000)focusSet(true);
+},500);
+focusSet(false);lockDraw();

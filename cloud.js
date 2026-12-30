@@ -199,7 +199,7 @@ function drawFriends(){
   if(!profile)return note('…');
   box.append(el('div',{className:'opt'},ava(profile),el('b',{id:'pfShow',textContent:profile.name}),el('small',{textContent:about(profile)})),
     mk(T(profile.nick?'pfEdit':'pfPick'),showProfile,profile.nick?'':'on','pfEdit'),
-    el('div',{className:'row'},profile.nick?mk(T('frLink'),copyLink,'','frLink'):'',mk(T('fbSignOut'),()=>F.auth.signOut(F.A))));
+    el('div',{className:'row'},profile.nick?mk(T('frLink'),copyLink,'','frLink'):'',mk(T('fbSignOut'),()=>F.auth.signOut(F.A),'danger','fbSignOut')));
   box.append(el('div',{className:'row'},el('small',{id:'fbSyncInfo',textContent:syncText()}),mk(T('fbSyncNow'),()=>{capture();reconcile()},'','fbSyncNow')));
   if(clockOff())note(T('fbClock').replace('%m',Math.round(Math.abs(skew)/60000)));
   box.append(el('h3',{textContent:T('fbInbox')}));
@@ -207,11 +207,11 @@ function drawFriends(){
   inbox.forEach(s=>{
     const fr=friends.find(x=>x.uid===s.from),who=fr?fr.name:String(s.fromName||'?')+' · '+T('fbNotFriend');
     box.append(el('div',{className:'songEdit'},el('b',{textContent:T('fbFrom')+who}),el('div',{textContent:String(s.title||'')+' · '+(+s.count||0)+T('fbSongs')}),
-      el('div',{className:'row'},mk(T('fbAccept'),()=>accept(s),'on fbAccept'),mk(T('fbDecline'),()=>decline(s)))));
+      el('div',{className:'row'},mk(T('fbAccept'),()=>accept(s),'on fbAccept'),mk(T('fbDecline'),()=>decline(s),'danger'))));
   });
   const card=(p,...btns)=>el('div',{className:'songEdit'},el('div',{},ava(p),el('b',{textContent:p.name}),el('small',{textContent:' '+about(p)})),el('div',{className:'row'},...btns));
   if(incoming.length)box.append(el('h3',{textContent:T('frReq')}),...incoming.map(p=>card(p,
-    mk(T('fbAccept'),()=>act(()=>acceptFriend(p.uid)),'on frAccept'),mk(T('fbDecline'),()=>act(()=>dropRequest(p.uid,me.uid))))));
+    mk(T('fbAccept'),()=>act(()=>acceptFriend(p.uid)),'on frAccept'),mk(T('fbDecline'),()=>act(()=>dropRequest(p.uid,me.uid)),'danger'))));
   box.append(el('h3',{textContent:T('fbFriendsH')}));
   const input=el('input',{id:'fbAddInput',placeholder:T('frNick'),maxLength:21,autocomplete:'off',autocapitalize:'none',value:load('addNick','')});
   input.oninput=()=>store('addNick',input.value);
@@ -219,7 +219,7 @@ function drawFriends(){
   box.append(el('div',{className:'row'},input,mk(T('fbAdd'),()=>addFriend(input.value),'on','fbAdd')));
   friends.forEach(f=>box.append(el('div',{className:'songRow'},
     el('button',{className:'song fbFriend',onclick:()=>showSend(f)},ava(f),String(f.name),el('small',{textContent:(about(f)?about(f)+' · ':'')+T('fbSend')})),
-    mk('✕',()=>{if(confirm(T('frDel')))act(()=>F.fs.deleteDoc(F.fs.doc(F.db,'friendships',pair(me.uid,f.uid))))}))));
+    mk('✕',()=>{if(confirm(T('frDel')))act(()=>F.fs.deleteDoc(F.fs.doc(F.db,'friendships',pair(me.uid,f.uid))))},'danger'))));
   box.append(el('h3',{textContent:T('tmH')}),...teams.map(tm=>mk(tm.name,()=>showTeam(tm.id),'song tmOpen')),mk(T('tmNew'),createTeam,'','tmNew'));
   if(outgoing.length)box.append(el('h3',{textContent:T('frOut')}),...outgoing.map(p=>card(p,mk(T('frCancel'),()=>act(()=>dropRequest(me.uid,p.uid))))));
 }
