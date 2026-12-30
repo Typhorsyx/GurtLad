@@ -1677,7 +1677,7 @@ function homeSync(){
   for(const b of tabs.children){b.textContent=T(b.dataset.key);b.classList.toggle('on',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
   tabs.children[2].hidden=!$('frBtn');
   tabs.children[2].classList.toggle('dot',$('libBtn').classList.contains('dot'));
-  $('libTitle').textContent=T(tab==='sets'?'tabSets':tab==='friends'?'tabFriends':'tabSongs');
+  $('libTitle').hidden=!!view&&tab==='songs';$('libTitle').textContent=T(tab==='sets'?'tabSets':tab==='friends'?'tabFriends':'tabSongs');
   homeMore.hidden=!!view;homeMore.setAttribute('aria-label',T('more'));
 }
 const homeWatch=new MutationObserver(homeSync);

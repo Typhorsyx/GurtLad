@@ -495,8 +495,8 @@ header #edMore{display:flex}
 header:not(.more) #fmt,header:not(.more) #clear{display:none}
 #noteBtn{display:block}
 footer>.row button,footer>.row button.on{min-height:48px;background:var(--soft);color:var(--soft-ink);border-color:transparent;font-weight:800}
-body.placing>header,body.placing footer>.row{display:none}
-#pane,#pane.picking{max-height:48vh;margin-top:0}
+body.placing>header{display:none}
+#pane,#pane.picking{max-height:38vh;margin-top:0}
 #paneHead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:6px}
 #paneHead b{font-size:20px;font-weight:800}#paneHead button{width:44px;padding:0}
 #secList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
