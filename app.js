@@ -543,8 +543,8 @@ const closePreview=()=>{$('pv').hidden=true;au.pause();setRec(false)};
 $('pvBtn').onclick=openPreview;$('pvClose').onclick=closePreview;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&['ch','pvOpt','chooser'].every(i=>$(i).hidden))closePreview()});
 
-/* аплікатури: гітара та клавіші */
-Object.assign(D,{guitar:['Guitar','Гітара'],piano:['Keys','Клавіші'],noShape:['No shape found','Аплікатуру не знайдено'],noChords:['No chords in this song','У пісні немає акордів']});
+/* аплікатури: гітара, клавіші, укулеле, бас */
+Object.assign(D,{guitar:['Guitar','Гітара'],piano:['Keys','Клавіші'],ukulele:['Ukulele','Укулеле'],bassG:['Bass','Бас'],noShape:['No shape found','Аплікатуру не знайдено'],noChords:['No chords in this song','У пісні немає акордів']});
 const ROOTS='C C# D Eb E F F# G Ab A Bb B'.split(' ');
 const OPEN={C:'x32010',D:'xx0232',E:'022100',F:'133211',G:'320003',A:'x02220',B:'x24442',Bb:'x13331',Eb:'x68886',Ab:'466544',Am:'x02210',Bm:'x24432',Cm:'x35543','C#m':'x46654',Dm:'xx0231',Em:'022000',Fm:'133111','F#m':'244222',Gm:'355333','D/F#':'200232','G/B':'x20003','C/E':'032010','A/C#':'x42220','E/Ab':'422100',Cadd9:'x32033',Csus2:'x30013',Dsus2:'xx0230',Dsus4:'xx0233',Asus2:'x02200',Asus4:'x02230',Esus4:'022200',A7sus4:'x02030',A6:'x02222',A7:'x02020',D7:'xx0212',E7:'020100',G7:'320001',Em7:'022030',Am7:'x02010',Bm7:'x24232',Cm7:'x35343',Fm7:'131111',Cmaj7:'x32000'};
 function parseChord(name){
@@ -586,15 +586,56 @@ function shape(c,all){
   }
   return shapes[c.key]=best;
 }
+/* укулеле G C E A: строй «reentrant», тому нижня нота не обов'язково бас */
+const ukes={};
+function ukeForms(c){
+  if(ukes[c.key])return ukes[c.key];
+  const std={Em:[0,4,3,2]}[c.key];
+  const pcs=[...new Set(c.ints.map(i=>(c.root+i)%12))],fifth=(c.root+7)%12;
+  let need=pcs;
+  for(const drop of [fifth,c.root,(c.root+2)%12,(c.root+5)%12])if(need.length>(drop===fifth?3:4))need=need.filter(p=>p!==drop);
+  const found=[],opts=[67,60,64,69].map(o=>[...Array(13).keys()].filter(v=>pcs.includes((o+v)%12)).map(v=>[v,(o+v)%12]));
+  const walk=(s,pick)=>{
+    if(s<4){for(const o of opts[s])walk(s+1,[...pick,o]);return}
+    const f=pick.map(p=>p[0]),fr=f.filter(v=>v>0),mx=Math.max(0,...fr),mn=Math.min(...fr);
+    if(!need.every(n=>pick.some(p=>p[1]===n))||(fr.length&&mx-mn>3))return;
+    const fingers=fr.length&&!f.includes(0)?1+fr.filter(v=>v>mn).length:fr.length;
+    if(fingers>4)return;
+    const has5=need.includes(fifth)||pick.some(p=>p[1]===fifth);
+    found.push({f,score:mx*10+fingers*4+fr.reduce((a,b)=>a+b,0)+(has5?0:3)});
+  };
+  walk(0,[]);
+  const list=found.sort((a,b)=>a.score-b.score).map(a=>a.f);
+  return ukes[c.key]=std?[std,...list.filter(f=>f.join()!==std.join())]:list;
+}
+/* бас E A D G: ноти акорду в одній позиції, основна (або бас після /) виділена */
+function bassRoots(c){
+  const at=[28,33,38].map((o,s)=>({s,f:(c.bass-o%12+12)%12}));
+  return at.sort((a,b)=>(a.f+(a.s>1?12:0))-(b.f+(b.s>1?12:0)));
+}
+function bassSvg(c,pos=bassRoots(c)[0]){
+  const pcs=c.ints.map(i=>(c.root+i)%12).concat(c.bass),base=Math.max(1,pos.f-1),open=base===1,last=base+3;
+  let s='<svg viewBox="0 0 120 134" fill="currentColor" stroke-linecap="round">';
+  for(let i=0;i<5;i++)s+=`<path d="M36 ${24+i*25}h48" stroke="currentColor" opacity=".45"/>`;
+  [28,33,38,43].forEach((o,i)=>{const x=36+i*16;s+=`<path d="M${x} 24v100" stroke="currentColor" opacity=".45"/>`;
+    for(let f=open?0:base;f<=last;f++){const p=(o+f)%12;if(!pcs.includes(p)||(i<pos.s))continue;
+      const fill=p===c.bass?'var(--dg-root)':'var(--ch)';
+      s+=f?`<circle cx="${x}" cy="${36.5+(f-base)*25}" r="6.5" style="fill:${fill}"/>`:`<circle cx="${x}" cy="13" r="4.5" style="fill:none;stroke:${fill};stroke-width:2"/>`}});
+  s+=open?'<path d="M36 24h48" stroke="currentColor" stroke-width="4"/>':`<text x="21" y="41" text-anchor="middle" font-size="12">${base}</text>`;
+  const names=(c.flats?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' ');
+  return s+`</svg><small>${[...new Set([c.bass,...c.ints.map(i=>(c.root+i)%12)])].map(p=>names[p]).join(' · ')}</small>`;
+}
 function guitarSvg(c,f=shape(c)){
   if(!f)return '<small>'+T('noShape')+'</small>';
   const fr=f.filter(v=>v>0),base=Math.max(0,...fr)<=5?1:Math.min(...fr);
   let s='<svg viewBox="0 0 120 134" fill="currentColor" stroke-linecap="round">';
-  for(let i=0;i<6;i++){const x=24+i*16;s+=`<path d="M${x} 24v100" stroke="currentColor" opacity=".45"/><path d="M24 ${24+i*20}h80" stroke="currentColor" opacity=".45"/>`;
+  const n=f.length,x0=24+(6-n)*8,w=(n-1)*16;
+  for(let i=0;i<6;i++)s+=`<path d="M${x0} ${24+i*20}h${w}" stroke="currentColor" opacity=".45"/>`;
+  for(let i=0;i<n;i++){const x=x0+i*16;s+=`<path d="M${x} 24v100" stroke="currentColor" opacity=".45"/>`;
     if(f[i]>0)s+=`<circle cx="${x}" cy="${34+(f[i]-base)*20}" r="6.5" style="fill:var(--ch)"/>`;else s+=`<text x="${x}" y="17" text-anchor="middle" font-size="12">${f[i]?'×':'○'}</text>`}
-  s+=base===1?'<path d="M24 24h80" stroke="currentColor" stroke-width="4"/>':`<text x="9" y="38" text-anchor="middle" font-size="12">${base}</text>`;
+  s+=base===1?`<path d="M${x0} 24h${w}" stroke="currentColor" stroke-width="4"/>`:`<text x="${x0-15}" y="38" text-anchor="middle" font-size="12">${base}</text>`;
   const low=Math.min(...fr);
-  if(fr.length>4){const a=f.indexOf(low),z=f.lastIndexOf(low);if(z>a)s+=`<path d="M${24+a*16} ${34+(low-base)*20}H${24+z*16}" stroke-width="9" opacity=".75" style="stroke:var(--ch)"/>`}
+  if(fr.length>4){const a=f.indexOf(low),z=f.lastIndexOf(low);if(z>a)s+=`<path d="M${x0+a*16} ${34+(low-base)*20}H${x0+z*16}" stroke-width="9" opacity=".75" style="stroke:var(--ch)"/>`}
   return s+'</svg>';
 }
 function pianoSvg(c,forced){
@@ -612,25 +653,28 @@ function pianoSvg(c,forced){
   const names=(c.flats?'C D♭ D E♭ E F G♭ G A♭ A B♭ B':'C C♯ D D♯ E F F♯ G G♯ A A♯ B').split(' ');
   return `<svg viewBox="-1 -1 282 86">${white}${black}</svg><small>${[...notes].sort((a,b)=>a-b).map(n=>names[n%12]).join(' · ')}</small>`;
 }
-function card(name,kind){
-  const d=el('div',{className:'cc'}),pic=el('div',{});pic.innerHTML=(kind==='g'?guitarSvg:pianoSvg)(parseChord(sounding(name,kind).replace(/♭/g,'b').replace(/♯/g,'#')));
-  d.append(el('b',{},pretty(sounding(name,kind))),pic);d.tabIndex=0;d.setAttribute('role','button');
+const DRAW={g:c=>guitarSvg(c),k:c=>pianoSvg(c),u:c=>ukeForms(c)[0]?guitarSvg(c,ukeForms(c)[0]):'<small>'+T('noShape')+'</small>',b:c=>bassSvg(c)};
+const KINDS=[['chG','g','guitar'],['chK','k','piano'],['chU','u','ukulele'],['chB','b','bassG']];
+const markKind=()=>KINDS.forEach(([i,k,d])=>{$(i).textContent=T(d);$(i).classList.toggle('on',kind===k)});
+function card(name,kind,label){
+  const d=el('div',{className:'cc'}),pic=el('div',{});pic.innerHTML=DRAW[kind](parseChord(sounding(name,kind).replace(/♭/g,'b').replace(/♯/g,'#')));
+  d.append(el('b',{},pretty(sounding(name,kind))),pic);if(label)d.append(el('small',{textContent:T(label)}));d.tabIndex=0;d.setAttribute('role','button');
   d.onclick=()=>showForms(name,kind);d.onkeydown=e=>{if(e.key==='Enter')d.click()};return d;
 }
 let kind=load('chKind','g'),detail=null;
 function showChords(one){
   detail=null;
   const body=$('chBody');body.innerHTML='';
-  $('chTitle').textContent=T('tabC');$('chG').textContent=T('guitar');$('chK').textContent=T('piano');$('chClose').setAttribute('aria-label',T('close'));
-  $('chG').classList.toggle('on',kind==='g');$('chK').classList.toggle('on',kind==='k');$('chKind').hidden=!!one;
-  body.style.setProperty('--cw',one||kind==='k'?'240px':'130px');
+  $('chTitle').textContent=T('tabC');$('chClose').setAttribute('aria-label',T('close'));
+  markKind();$('chKind').hidden=!!one;
+  body.style.setProperty('--cw',one?'150px':kind==='k'?'240px':'130px');
   const list=[...new Set([...chartText().matchAll(/\[([^\]\n]*)\]/g)].map(m=>m[1].trim()).filter(x=>CHORD.test(x)).map(x=>viewSpell(shiftName(x,viewShift()-capo()))))];
-  if(one)body.append(card(one,'g'),card(one,'k'));else if(list.length)list.forEach(n=>body.append(card(n,kind)));else body.textContent=T('noChords');
+  if(one)body.append(...KINDS.map(([,k,d])=>card(one,k,d)));else if(list.length)list.forEach(n=>body.append(card(n,kind)));else body.textContent=T('noChords');
   $('ch').hidden=false;
 }
 const closeChords=()=>{$('ch').hidden=true};
 $('pvChords').onclick=()=>showChords();
-[['chG','g'],['chK','k']].forEach(([i,k])=>$(i).onclick=()=>{kind=k;store('chKind',k);detail?showForms(detail):showChords()});
+KINDS.forEach(([i,k])=>$(i).onclick=()=>{kind=k;store('chKind',k);detail?showForms(detail):showChords()});
 $('chClose').onclick=closeChords;$('ch').onclick=e=>{if(e.target===$('ch'))closeChords()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeChords()});
 /* варіанти одного акорду */
@@ -652,7 +696,7 @@ function guitarForms(c){
 function showForms(name,k){
   if(k)kind=k;detail=name;
   const body=$('chBody'),c=parseChord(sounding(name,kind).replace(/♭/g,'b').replace(/♯/g,'#'));
-  body.innerHTML='';$('chKind').hidden=false;$('chG').classList.toggle('on',kind==='g');$('chK').classList.toggle('on',kind==='k');
+  body.innerHTML='';$('chKind').hidden=false;markKind();
   body.style.setProperty('--cw',kind==='k'?'240px':'130px');
   const full=node=>{node.style.gridColumn='1/-1';body.append(node)};
   const addForm=(svg,label)=>{const d=el('div',{className:'cc'});d.innerHTML=svg;if(label)d.append(el('small',{textContent:label}));body.append(d)};
@@ -662,6 +706,12 @@ function showForms(name,k){
     const found=Object.entries(guitarForms(c)).filter(([,l])=>l.length);
     found.forEach(([g,l])=>{full(el('h3',{textContent:T(g)}));l.forEach(f=>addForm(guitarSvg(c,f)))});
     if(!found.length)full(el('small',{textContent:T('noShape')}));
+  }else if(kind==='u'){
+    const list=ukeForms(c).slice(0,6);
+    list.forEach(f=>addForm(guitarSvg(c,f)));
+    if(!list.length)full(el('small',{textContent:T('noShape')}));
+  }else if(kind==='b'){
+    bassRoots(c).forEach(p=>addForm(bassSvg(c,p),'EAD'[p.s]+' · '+p.f));
   }else{
     const pcs=[...new Set(c.ints.map(i=>(c.root+i)%12))].sort((a,b)=>(a-c.root+12)%12-(b-c.root+12)%12);
     if(c.bass!==c.root)full(el('small',{textContent:T('leftHand')+ROOTS[c.bass]}));
@@ -1812,3 +1862,52 @@ setInterval(()=>{
   if(busy&&!open&&Date.now()-focusAt>6000)focusSet(true);
 },500);
 focusSet(false);lockDraw();
+
+/* системна «Назад»: кожен відкритий рівень = один запис в історії.
+   На телефоні корінь — список пісень, редактор лежить над ним. */
+const HOME=matchMedia('(min-width:1100px)');
+const shown=id=>{const e=$(id);return !!e&&!e.hidden};
+const backBtn=id=>[...$(id).querySelectorAll('button')].find(b=>b.textContent===T('back'));
+function layers(){
+  const L=[],add=(on,close)=>{if(on)L.push(close)},editor=!shown('lib'),view=$('ioBox').dataset.view||'';
+  /* знизу вгору: останній елемент закривається першим */
+  add(editor!==HOME.matches,editor?()=>$('libBtn').click():closeLib);
+  if(editor){
+    add(document.body.classList.contains('notes'),()=>window.view(false));
+    add(edHead.classList.contains('more'),()=>edMore.click());
+    add(!WIDE.matches&&mode,()=>setMode(null));
+    add(shown('pick'),closePick);
+    add(shown('find'),closeFind);
+  }else{
+    const tab=view==='sets'||view==='friends';
+    add(view,()=>{const b=backBtn('ioBox');b?b.click():io()});
+    add(view&&!tab,()=>{const b=backBtn('ioBox');b?b.click():io()});
+    add(shown('libForm'),()=>showForm(false));
+    add($('lib').classList.contains('more'),()=>homeMore.click());
+  }
+  add(shown('set'),closeSet);
+  add(shown('pv'),closePreview);
+  add(shown('pv')&&$('pvBody').querySelector('.trEdit'),()=>$('pvBody').querySelectorAll('.trEdit').forEach(x=>x.remove()));
+  add(shown('pvOpt'),closeOpt);
+  add(shown('ch'),closeChords);
+  add(shown('ch')&&detail,()=>showChords());
+  add(shown('chooser'),closeChooser);
+  add(shown('chooser')&&backBtn('chooser'),()=>backBtn('chooser').click());
+  return L;
+}
+let depth=history.state?.depth||0,going=false,queued=false;
+function syncBack(){
+  queued=false;if(going)return;
+  const n=layers().length;
+  if(n>depth)while(depth<n)history.pushState({depth:++depth},'');
+  else if(n<depth){going=true;history.go(n-depth);depth=n}
+}
+const laterBack=()=>{if(!queued){queued=true;queueMicrotask(syncBack)}};
+addEventListener('popstate',e=>{
+  if(going){going=false;return laterBack()}
+  depth=e.state?.depth||0;
+  for(let i=0,L=layers();i<8&&L.length>depth;i++,L=layers())L[L.length-1]();
+  laterBack();
+});
+new MutationObserver(laterBack).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','data-view']});
+addEventListener('load',()=>setTimeout(laterBack));
