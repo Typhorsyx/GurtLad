@@ -150,8 +150,8 @@ const J = JSON.stringify;
 {
   const a = loadApp();
   // підсвітка слів: фронт по складах
-  eq(a.run("Math.round(singFront(singPts('hello ',2,2,.5),0))"), 33, 'sing: the first syllable is lit as soon as the chord starts');
-  eq(a.run("Math.round(singFront(singPts('hello ',2,2,.5),1))"), 83, 'sing: the second vowel is reached at its own time');
+  eq(a.run("singFront(2,0)"), 0, 'sing: the highlight starts at the first letter, no jump');
+  eq(a.run("singFront(2,1)"), 50, 'sing: the highlight moves at a constant speed');
   a.run("t.value='[C]one two [G]three\\nfour five [Am]six';openPreview()");
   eq(a.run("(()=>{const p=singPlan([0,4,6]);return p.find(x=>x.e.textContent.startsWith('four')).s>3})()"), true, 'sing: pickup words of the next line wait until the end of the last chord');
   a.close();
