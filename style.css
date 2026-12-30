@@ -742,7 +742,7 @@ body #tabs{display:none}
 
 /* ролі кнопок: головна (.on) · звичайна · службова · небезпечна; поле вводу не схоже на кнопку */
 button,.on{background-origin:border-box!important}   /* градієнт не повторюється під рамкою */
-input:not([type=range]):not([type=checkbox]),textarea{border-radius:10px;background:var(--sheet);border-color:var(--line);text-align:left}
+input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(--sheet);border-color:var(--line)}
 #lib #pfEdit:not(.on),#lib #frLink,#lib #fbSyncNow,#lib #fbSignOut{background:transparent;border-color:transparent;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:4px}
 #lib #fbSignOut,#lib button.danger{color:var(--danger)}
 #lib button.danger{border-color:transparent;background:transparent}
