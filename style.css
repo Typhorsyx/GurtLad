@@ -820,3 +820,24 @@ input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(-
 #chordBar[hidden]{display:none}
 #chordBar button{min-height:40px;min-width:40px;padding:4px 12px}
 #chordBar b{min-width:44px;text-align:center;color:var(--ch);font:700 18px var(--mono)}
+
+/* вигляд схем на Live */
+.sg .dg{width:58px}
+#pvBody[data-dg="b"] .sg .dg{width:76px}
+#pvBody[data-dg="k"] .sg .dg{width:96px}
+#pvBody[data-dg="b"][data-dgstyle="tag"] .sg .dg{width:auto;line-height:1.2}
+.dgTag{display:inline-flex;align-items:baseline;gap:4px;padding:2px 9px;border-radius:9px;background:var(--ch);color:var(--sheet);font:800 22px var(--font)}
+.dgTag small{font-size:13px}
+#dgPanel{flex:none;display:flex;gap:10px;padding:8px 10px;border-top:1px solid var(--line)}
+#dgPanel[hidden]{display:none}
+.dgCard{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:1px solid var(--line);border-radius:14px;color:var(--mut);font-family:var(--font);text-align:center}
+.dgCard.cur{flex:1.6;border:3px solid var(--ch);color:var(--ink)}
+.dgCard>b{color:var(--ch);font-size:26px;line-height:1.1}
+.dgCard.cur>b{font-size:34px}
+.dgPic{display:block;width:100%;max-width:96px;line-height:0;font-style:normal}
+.dgCard.cur .dgPic{max-width:140px}
+.dgPic svg{width:100%;height:auto;max-height:110px}
+.dgPic small{display:none}
+
+/* місце знизу, щоб і останні акорди могли стати посередині */
+#pvBody:has(.sg b.now){padding-bottom:55vh}

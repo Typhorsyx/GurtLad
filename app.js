@@ -751,10 +751,22 @@ function marks(){
   if(!SY.snap||a==null||!(bpm>=20))return tm;
   const p=60/bpm;return tm.map(v=>v==null?v:a+Math.round((v-a)/p)*p);
 }
+/* поточний акорд тримається біля середини екрана: м'яко підпливає рядок за рядком, а не стрибає біля краю */
+let gliding=0,glideTo=0,glidePos=0,glideAt=0;
+function stopGlide(){cancelAnimationFrame(gliding);gliding=0}
+function glideStep(now){
+  if(Date.now()<hold||$('pv').hidden){gliding=0;return}
+  const dt=Math.min(.05,Math.max(0,(now-glideAt)/1000));glideAt=now;
+  glidePos+=(glideTo-glidePos)*(1-Math.exp(-dt/.55));$('pvBody').scrollTop=glidePos;
+  gliding=Math.abs(glideTo-glidePos)>.7?requestAnimationFrame(glideStep):0;
+}
 function follow(b){
   if(Date.now()<hold)return;
   const box=$('pvBody'),r=b.getBoundingClientRect(),bx=box.getBoundingClientRect();
-  if(r.top<bx.top+bx.height*.2||r.bottom>bx.top+bx.height*.7)box.scrollBy({top:r.top-bx.top-bx.height*.35,behavior:smooth});
+  const room=Math.max(0,box.scrollHeight-box.clientHeight);
+  glideTo=Math.min(room,Math.max(0,box.scrollTop+r.top+r.height/2-bx.top-bx.height*.42));
+  if(smooth!=='smooth'){box.scrollTop=glideTo;return}
+  if(!gliding){glidePos=box.scrollTop;glideAt=performance.now();gliding=requestAnimationFrame(glideStep)}
 }
 function setNow(i){
   if(i===curI)return;
@@ -786,7 +798,7 @@ function glow(i,tm,t){
 function tick(){
   const t=au.currentTime,tm=marks();let i=-1;
   for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=t)i=k;
-  setNow(i);glow(i,tm,t);sing(i,tm,t);
+  setNow(i);glow(i,tm,t);sing(i,tm,singTime(t));
   if(document.activeElement!==$('auSeek'))$('auSeek').value=au.duration?t/au.duration*1000:0;
   const clock=mmss(t)+' / '+mmss(au.duration||0);if($('auTime').textContent!==clock)$('auTime').textContent=clock;
   raf=au.paused?0:requestAnimationFrame(tick);
@@ -843,7 +855,7 @@ $('auRate').onchange=()=>{au.defaultPlaybackRate=au.playbackRate=+$('auRate').va
 $('auRecBtn').onclick=()=>setRec(!rec);
 $('auClear').onclick=()=>{SY.times=[];SY.n=0;snap();setRec(false);tick()};
 $('auTap').onclick=tap;$('auBack').onclick=back;$('auSkip').onclick=skip;
-['touchstart','wheel'].forEach(n=>$('pvBody').addEventListener(n,()=>{hold=Date.now()+3500},{passive:true}));
+['touchstart','wheel'].forEach(n=>$('pvBody').addEventListener(n,()=>{hold=Date.now()+3500;stopGlide()},{passive:true}));
 $('pvBody').addEventListener('click',e=>{
   const b=e.target.closest('.sg b'),h=e.target.closest('.sec.seek');
   if(rec&&b&&events.includes(b)){e.stopPropagation();ptr=events.indexOf(b);setNext(ptr);return}
@@ -1006,7 +1018,7 @@ function spyPv(){
 }
 function goSection(i){
   const f=pvGroups[i]?.frames[0];if(!f)return;
-  const body=$('pvBody');pvPin={i,until:Date.now()+1500};hold=0;
+  const body=$('pvBody');pvPin={i,until:Date.now()+1500};hold=0;stopGlide();
   body.scrollBy({top:f.getBoundingClientRect().top-body.getBoundingClientRect().top-8,behavior:smooth});spyPv();
   if(rec||!au.getAttribute('src'))return;
   const first=events.findIndex(b=>f.contains(b)||f.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);if(first<0)return;
@@ -1151,6 +1163,7 @@ function buildOpt(){
   const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
   const nm=el('input',{type:'checkbox',id:'pvNoM',checked:!!cfg.bassNoM});nm.onchange=()=>{cfg.bassNoM=nm.checked;save();if(cfg.bass)redrawPv()};row(T('bassNoM'),nm);
   const col=options(Object.entries(SING_C).map(([k,v])=>[k,v[lg?1:0]]),$('pv').dataset.sing);col.id='singColor';col.onchange=()=>{cfg.singC=col.value;save();singColor()};row(T('singC'),col);
+  const dgs=options(['neck','panel','tag'].map(k=>[k,T(STYLE_NAME[k])]),cfg.dgStyle||'neck');dgs.id='dgStyleSel';dgs.onchange=()=>{cfg.dgStyle=dgs.value;save();drawShapes()};row(T('dgStyle'),dgs);
   h('trH');
   const lang=options([['',T('trOff')],['uk','Українською'],['en','English'],['es','Español']],cfg.tr||'');lang.id='trLang';
   lang.onchange=()=>{cfg.tr=lang.value;save();$('pvBody').querySelectorAll('.trEdit').forEach(x=>x.remove());applyTr()};row(T('trH'),lang);
@@ -1441,7 +1454,7 @@ function shiftName(x,d,spell=d){
   const move=n=>list[(N[L.indexOf(n[0])]+(/[#♯]/.test(n)?1:n.length>1?-1:0)+d+12)%12];
   return move(c[1])+c[2]+(c[3]?'/'+move(c[3]):'');
 }
-function sounding(name,type){return type==='k'?shiftName(name,capo(),viewShift()):name}
+function sounding(name,type){return type==='g'||cfg.bass?name:shiftName(name,capo(),viewShift())}
 /* режим басиста: лише нота баса (C/E → E), без 7, sus, add; капо не враховується */
 function bassName(x){const c=x.match(CHORD);return !c?x:c[3]||c[1]+(!cfg.bassNoM&&/^(m(?!aj)|min)/.test(c[2])?'m':'')}
 function shownLine(s){return s.replace(/\[([^\]]*)\]/g,(all,x)=>{const n=shiftName(x.trim(),viewShift()-(cfg.bass?0:capo()));return '['+viewSpell(cfg.bass?bassName(n):n)+']'})}
@@ -1565,17 +1578,15 @@ $('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBas
 D.sing=['Highlight sung words','Підсвічувати слова, що співаються'];
 /* хвіст світла: кожен шматок тексту має свій час, підсвітка в'їжджає по літерах і згасає рівномірно, незалежно від акордів */
 const SING_HOLD=1,SING_OUT=2.4,SING_AHEAD=.25;   /* секунди: повна яскравість, згасання, випередження */
-/* фронт світла по складах: на початку шматка вже горить перший склад, далі край доходить до кожної голосної у свій час */
-function singPts(text,d,n,beat){
-  const v=[...text.matchAll(/[аеєиіїоуюяыэёaeiouyáéíóúü]/gi)];
-  if(!v.length)return [[0,0],[d,1]];
-  const pts=v.map((m,i)=>[i*d/Math.max(n,v.length),(m.index+1)/text.length]),last=pts[pts.length-1][0];
-  pts.push([Math.min(d,last+beat),1]);return pts;
-}
-function singFront(pts,u){
-  if(u<0)return -1;
-  for(let i=1;i<pts.length;i++){const [t1,x1]=pts[i];if(u<t1){const [t0,x0]=pts[i-1];return 100*(x0+(x1-x0)*(u-t0)/(t1-t0))}}
-  return 101;
+/* фронт світла йде рівномірно по всіх літерах шматка, без стрибків по складах */
+function singFront(d,u){return u<0?-1:u<d?100*u/d:101}
+/* час mp3 на телефоні оновлюється сходинками: між ними йдемо за годинником кадрів */
+let singAt=null;
+function singTime(t){
+  if(au.paused){singAt=null;return t}
+  const now=performance.now(),est=singAt?singAt.t+(now-singAt.now)/1000*au.playbackRate:t;
+  const v=Math.abs(est-t)>.3?t:est+(t-est)*.05;
+  singAt={t:v,now};return v;
 }
 var singKey='',singParts=[],singLit=new Set();
 let singBpm=()=>S.bpm;
@@ -1586,7 +1597,9 @@ function singPlan(tm){
   const beat=60/(parseFloat(String(singBpm()).replace(',','.'))||80),out=[];
   const bar=beat*(parseInt(S.sig,10)||4),line=e=>e.closest('.ln');
   const sum=list=>list.reduce((s,x)=>s+x[1],0);
-  const put=(list,s,long)=>{const total=sum(list);for(const [e,n] of list){const d=long*n/total,text=e.textContent;out.push({e,s,d,pts:singPts(text,d,n,beat),edge:100/(text.length||1)});s+=d}};
+  /* час ділиться за кількістю літер (однакова швидкість), кінець рядка чи секції тягнеться довше */
+  const put=(list,s,long)=>{const w=([e,,more])=>e.textContent.length+more,total=list.reduce((a,x)=>a+w(x),0);
+    for(const x of list){const d=long*w(x)/total;out.push({e:x[0],s,d,edge:100/(x[0].textContent.length||1)});s+=d}};
   for(let k=0;k<tm.length;k++){
     if(tm[k]==null||at(k)<0)continue;
     let j=k+1;while(j<tm.length&&tm[j]==null)j++;
@@ -1596,8 +1609,9 @@ function singPlan(tm){
       const next=all[all.indexOf(e)+1];
       if(!n&&/\p{L}/u.test(e.textContent))n=.4;   /* «в», «з», «л» перед акордом теж фарбуються */
       /* кінець рядка тягнуть довше, кінець секції ще довше */
-      if(n&&(!next||line(next)!==line(e)))n+=!next||next.closest('.frame')!==e.closest('.frame')?2.5:1.3;
-      return [e,n];
+      let more=0;
+      if(n&&(!next||line(next)!==line(e))){const end=!next||next.closest('.frame')!==e.closest('.frame');n+=end?2.5:1.3;more=end?6:3}
+      return [e,n,more];
     }).filter(x=>x[1]);
     if(!list.length)continue;
     /* слова наступного рядка перед його першим акордом (затакт) співаються в самому кінці проміжку */
@@ -1618,13 +1632,13 @@ function sing(i,tm,t){
   if(!cfg.sing||rec){singClear();return}
   const key=tm.join()+'|'+singBpm();
   if(key!==singKey||singParts.body!==events[0]){singClear();singKey=key;singParts=singPlan(tm);singParts.body=events[0]}
-  for(const {e,s,d,pts,edge} of singParts){
+  for(const {e,s,d,edge} of singParts){
     const age=t-s+SING_AHEAD;
     if(age<=0||age>=d+SING_HOLD+SING_OUT){if(singLit.delete(e))e.classList.remove('sing');continue}
     /* clamped: a finished letter keeps the same value and is not repainted every frame */
-    const pct=x=>Math.min(101,x).toFixed(1)+'%',front=singFront(pts,age);
+    const pct=x=>Math.min(101,x).toFixed(1)+'%',front=singFront(d,age);
     const set=(k,v)=>{if(e.style.getPropertyValue(k)!==v)e.style.setProperty(k,v)};
-    set('--a',pct(singFront(pts,age-SING_HOLD-SING_OUT)));set('--b',pct(singFront(pts,age-SING_HOLD)));
+    set('--a',pct(singFront(d,age-SING_HOLD-SING_OUT)));set('--b',pct(singFront(d,age-SING_HOLD)));
     set('--c',pct(front));set('--d',pct(front+edge));
     if(!singLit.has(e)||!e.classList.contains('sing'))e.classList.add('sing');singLit.add(e);
   }
@@ -1946,11 +1960,11 @@ addEventListener('load',()=>setTimeout(laterBack));
 /* Live: маленька схема над кожним акордом (бас, гітара, укулеле, клавіші) */
 Object.assign(D,{dgBtn:['Shapes','Схеми'],dgOff:['off','вимк.']});
 const DG=['','b','g','u','k'],DG_NAME={b:'bassG',g:'guitar',u:'ukulele',k:'piano'};
-/* бас: лише одна нота — струна (літера зліва) і лад (число в кружку) */
+/* бас: чотири струни з назвами, потрібна виділена, у кружку лад */
 function miniBass(c){
-  const p=bassRoots(c)[0],y=26-p.s*7;
-  return '<svg viewBox="0 0 40 32">'+[5,12,19,26].map(v=>`<path d="M10 ${v}H39" stroke="currentColor" opacity=".35"/>`).join('')
-    +`<text x="4" y="${y+3.5}" text-anchor="middle" font-size="10" fill="currentColor">${'EAD'[p.s]}</text><circle cx="24" cy="${y}" r="6.5" style="fill:var(--ch)"/><text x="24" y="${y+3.5}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--sheet)">${p.f}</text></svg>`;
+  const p=bassRoots(c)[0],row=3-p.s,y=8+row*13;
+  return '<svg viewBox="0 0 74 55">'+[...'GDAE'].map((n,i)=>`<path d="M14 ${8+i*13}H74" stroke="currentColor" stroke-width="${i===row?2.6:1}" opacity="${i===row?.9:.35}"/><text x="5" y="${12+i*13}" text-anchor="middle" font-size="11" font-weight="800" fill="${i===row?'var(--ch)':'currentColor'}">${n}</text>`).join('')
+    +`<circle cx="44" cy="${y}" r="8" style="fill:var(--ch)"/><text x="44" y="${y+4}" text-anchor="middle" font-size="11.5" font-weight="800" style="fill:var(--sheet)">${p.f}</text></svg>`;
 }
 function miniFrets(f){
   if(!f)return '';
@@ -1963,10 +1977,13 @@ function miniFrets(f){
   if(base>1)s+=`<text x="6" y="15" text-anchor="middle" font-size="9" fill="currentColor" stroke="none">${base}</text>`;
   return s+'</svg>';
 }
-function miniShape(name,type){
+function miniShape(name,type,style){
   const n=name.replace(/♭/g,'b').replace(/♯/g,'#');if(!CHORD.test(n))return '';
   const c=parseChord(sounding(n,type).replace(/♭/g,'b').replace(/♯/g,'#'));
-  if(type==='b')return miniBass(c);
+  if(type==='b'){
+    if(style!=='tag')return miniBass(c);
+    const p=bassRoots(c)[0];return `<span class="dgTag"><small>${'EAD'[p.s]}</small>${p.f}</span>`;
+  }
   if(type==='g')return miniFrets(shape(c));
   if(type==='u')return miniFrets(ukeForms(c)[0]);
   return pianoSvg(c).replace(/<small>.*<\/small>/,'');
@@ -1974,15 +1991,47 @@ function miniShape(name,type){
 function drawShapes(){
   $('pvBody').querySelectorAll('.dg').forEach(e=>e.remove());
   const type=DG_NAME[cfg.diag]?cfg.diag:'';
-  $('pvBody').dataset.dg=type;if(!type)return;
+  const style=dgStyle();
+  $('pvBody').dataset.dg=style==='panel'?'':type;$('pvBody').dataset.dgstyle=style;
+  dgKey='';drawPanel();if(!type||style==='panel')return;
   $('pvBody').querySelectorAll('.sg b').forEach(b=>{
     if(!b.textContent)return;
     /* b.textContent has the superscripts glued in, which parses back to the same chord */
-    const svg=miniShape(b.textContent,type);if(svg)b.before(el('i',{className:'dg',innerHTML:svg}));
+    const svg=miniShape(b.textContent,type,style);if(svg)b.before(el('i',{className:'dg',innerHTML:svg}));
   });
 }
+/* вигляд схем: гриф над акордом, панель «зараз і далі», короткі мітки (лише бас) */
+Object.assign(D,{dgStyle:['Chord shapes view','Вигляд схем акордів'],dgNeck:['Fretboard','Гриф'],dgPanel:['Panel','Панель'],dgTag:['Labels (bass only)','Мітки (лише бас)'],dgNow:['Now','Зараз'],dgNext:['Next','Далі'],dgString:['string','струна'],dgFret:['fret','лад']});
+const STYLE_NAME={neck:'dgNeck',panel:'dgPanel',tag:'dgTag'};
+const dgStyles=()=>cfg.diag==='b'?['neck','panel','tag']:['neck','panel'];
+const dgStyle=()=>dgStyles().includes(cfg.dgStyle)?cfg.dgStyle:'neck';
+const dgPanel=el('div',{id:'dgPanel',hidden:true});$('pvBody').after(dgPanel);
+let dgKey='',dgTapped=null,dgWait=0;
+function drawPanel(){
+  const type=DG_NAME[cfg.diag]?cfg.diag:'';
+  const list=type&&dgStyle()==='panel'?[...$('pvBody').querySelectorAll('.sg b')].filter(b=>b.textContent):[];
+  dgPanel.hidden=!list.length;if(!list.length){dgKey='';return}
+  /* акорд, що звучить; без програвання: натиснутий або перший видимий */
+  const top=$('pvBody').getBoundingClientRect().top;
+  const cur=list.find(b=>b.classList.contains('now'))||(list.includes(dgTapped)?dgTapped:list.find(b=>b.getBoundingClientRect().top>=top)||list[0]);
+  const next=list.slice(list.indexOf(cur)+1).find(b=>b.textContent!==cur.textContent);
+  const key=[type,cfg.bass,capo(),cur.textContent,next?.textContent,T('dgNow')].join('|');
+  if(key===dgKey)return;dgKey=key;
+  const card=(b,label,cls)=>{
+    const d=el('div',{className:'dgCard '+cls});if(!b)return d;
+    d.append(el('small',{textContent:label}),el('b',{innerHTML:b.innerHTML}),el('i',{className:'dgPic '+type,innerHTML:miniShape(b.textContent,type,'neck')}));
+    const n=b.textContent.replace(/♭/g,'b').replace(/♯/g,'#');
+    if(type==='b'&&CHORD.test(n)){const p=bassRoots(parseChord(sounding(n,'b').replace(/♭/g,'b').replace(/♯/g,'#')))[0];d.append(el('small',{textContent:T('dgString')+' '+'EAD'[p.s]+' · '+T('dgFret')+' '+p.f}))}
+    return d;
+  };
+  dgPanel.replaceChildren(card(cur,T('dgNow'),'cur'),card(next,T('dgNext'),'nxt'));
+}
+const dgLater=()=>{if(!dgWait)dgWait=requestAnimationFrame(()=>{dgWait=0;drawPanel()})};
+new MutationObserver(dgLater).observe($('pvBody'),{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+$('pvBody').addEventListener('scroll',dgLater,{passive:true});
+$('pvBody').addEventListener('click',e=>{const b=e.target.closest('.sg b');if(b?.textContent){dgTapped=b;dgLater()}},true);
 const dgBtn=el('button',{id:'pvDg',type:'button'});
-function markShapes(){dgBtn.textContent=T('dgBtn')+': '+(DG_NAME[cfg.diag]?T(DG_NAME[cfg.diag]):T('dgOff'));dgBtn.classList.toggle('on',!!DG_NAME[cfg.diag])}
+function markShapes(){dgBtn.textContent=T('dgBtn')+': '+(DG_NAME[cfg.diag]?T(DG_NAME[cfg.diag]):T('dgOff'));dgBtn.classList.toggle('on',!!DG_NAME[cfg.diag]);}
 dgBtn.onclick=()=>{cfg.diag=DG[(DG.indexOf(cfg.diag||'')+1)%DG.length];store('cfg',cfg);markShapes();drawShapes()};
 $('pvKey').append(dgBtn);markShapes();
 new MutationObserver(drawShapes).observe($('pvBody'),{childList:true});
