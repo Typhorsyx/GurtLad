@@ -724,3 +724,18 @@ body #tabs{display:none}
 :root[data-theme="desert"]{--layer:radial-gradient(circle at 66% 24%,rgba(255,246,190,.9) 0 34px,rgba(255,210,90,.35) 36px,transparent 90px),radial-gradient(60% 17% at 30% 83%,#c4683f 98%,transparent),radial-gradient(70% 20% at 78% 88%,#a24a2a 98%,transparent);--move:fxSway 24s ease-in-out infinite alternate}
 @keyframes fxFlicker{0%,91%,94%,97%,100%{opacity:1}92%,96%{opacity:.35}}
 @keyframes fxSway{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+
+/* theme picker */
+#themeGrid h3{margin:12px 4px 6px}
+.thRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#themeGrid button{display:block;min-width:0;padding:3px;background:transparent;border:2px solid transparent;box-shadow:none}
+#themeGrid button[aria-pressed=true]{border-color:var(--accent)}
+.thView{display:block;position:relative;overflow:hidden;height:66px;border-radius:9px;border:1px solid var(--line);text-align:left}
+.thView *{position:absolute}
+.thFx{inset:0}
+.thView b{left:9px;top:8px;font:700 14px 'JetBrains Mono',monospace}
+.thLine{left:9px;top:32px;width:60%;height:3px;border-radius:2px;opacity:.75}
+.thBtn{right:8px;bottom:8px;width:26px;height:12px;border-radius:6px}
+#themeGrid small{display:block;margin-top:3px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+#setBody #themeGrid+.opt{margin-top:12px;border-radius:18px}

@@ -308,7 +308,7 @@ function renderSet(){
   const head=k=>box.append(el('h3',{textContent:T(k)}));
   const check=(label,on,fn)=>{const c=el('input',{type:'checkbox',checked:on});c.onchange=()=>fn(c.checked);row(label,c)};
   const flags=list=>list.forEach(([k,label])=>check(T(label),cfg[k],v=>saveCfg(k,v)));
-  const theme=options(Object.entries(THEMES).map(([k,v])=>[k,v[lg?1:0]]),cfg.theme);theme.id='theme';theme.onchange=()=>saveCfg('theme',theme.value);row(T('oTheme'),theme);
+  const theme=options(Object.entries(THEMES).map(([k,v])=>[k,v[lg?1:0]]),cfg.theme);theme.id='theme';theme.onchange=()=>saveCfg('theme',theme.value);row(T('oTheme'),theme);themeGrid(theme);
   const size=el('input',{type:'range',min:12,max:20});size.value=cfg.fs;size.oninput=()=>saveCfg('fs',+size.value);row(T('oSize'),size);
   head('gTool');flags([['undo','oUndo'],['sBtn','sBtn'],['fmt','fmt'],['pvBtn','pvBtn'],['clear','clear'],['labels','oLabels']]);
   head('gEditor');flags([['shift','oShift'],['map','oMap'],['auto','oAuto'],['withText','withText']]);
@@ -1741,3 +1741,33 @@ function sideSync(){
 sideQ.oninput=sideSync;
 ['input','change','click'].forEach(n=>document.addEventListener(n,()=>setTimeout(sideSync),true));
 PC.addEventListener('change',sideSync);addEventListener('load',sideSync);
+
+/* вибір теми картками з превʼю (прихований select лишається джерелом значення) */
+Object.assign(D,{thSimple:['Simple','Прості'],thFx:['With effects','З ефектами']});
+function themeLooks(){
+  const root=document.documentElement,was=root.getAttribute('data-theme'),looks={};
+  const read=k=>{
+    root.setAttribute('data-theme',k);const cs=getComputedStyle(root),v=n=>cs.getPropertyValue(n).trim();
+    const paint=v('--paint')||(v('--g1')===v('--g3')?v('--bg'):'linear-gradient(160deg,'+v('--g1')+','+v('--g2')+','+v('--g3')+')');
+    return {paint,layer:v('--layer'),size:v('--size'),ink:v('--ink'),ch:v('--ch'),acc:v('--accent-fill').replace('var(--accent)',v('--accent'))};
+  };
+  Object.keys(THEMES).filter(k=>k!=='auto').forEach(k=>looks[k]=read(k));
+  root.setAttribute('data-theme',was);
+  return looks;
+}
+function themeGrid(select){
+  const looks=themeLooks(),simple=['auto','light','dark','stage','ocean','forest','sunset'],wrap=el('div',{id:'themeGrid'});
+  const mark=()=>wrap.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===select.value)));
+  const card=k=>{
+    const a=looks[k==='auto'?'light':k],view=el('span',{className:'thView'}),fx=el('i',{className:'thFx'}),chord=el('b',{textContent:'Am'}),line=el('i',{className:'thLine'}),dot=el('i',{className:'thBtn'});
+    view.style.background=k==='auto'?'linear-gradient(115deg,'+looks.light.paint+' 50%,'+looks.dark.paint+' 50%)':a.paint;
+    if(a.layer){fx.style.background=a.layer;if(a.size)fx.style.backgroundSize=a.size}
+    chord.style.color=a.ch;line.style.background=a.ink;dot.style.background=a.acc;
+    view.append(fx,chord,line,dot);
+    const b=el('button',{type:'button',onclick:()=>{select.value=k;select.onchange();mark()}},view,el('small',{textContent:THEMES[k][lg?1:0]}));
+    b.dataset.theme=k;return b;
+  };
+  [[T('thSimple'),simple],[T('thFx'),Object.keys(THEMES).filter(k=>!simple.includes(k))]].forEach(([title,keys])=>wrap.append(el('h3',{textContent:title}),el('div',{className:'thRow'},...keys.map(card))));
+  const rowEl=select.closest('.opt');rowEl.hidden=true;rowEl.after(wrap);mark();
+}
+
