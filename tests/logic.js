@@ -157,5 +157,28 @@ const J = JSON.stringify;
   a.close();
 }
 
+{
+  const a = loadApp();
+  a.run("t.value='[C]привет мир';record();t.setSelectionRange(1,1)");
+  a.run("moveChord(1)");
+  eq(a.run('t.value'), 'п[C]ривет мир', 'chord bar: one letter right');
+  a.run("moveChord(1,true)");
+  eq(a.run('t.value'), 'привет [C]мир', 'chord bar: next word');
+  a.run("cfg.vowel=true;moveChord(-1)");
+  eq(a.run('t.value'), 'прив[C]ет мир', 'chord bar: previous vowel');
+  a.run("dropChord(chordAt())");
+  eq(a.run('t.value'), 'привет мир', 'chord bar: delete');
+  a.run("t.setSelectionRange(0,0);chord('Am')");
+  eq(a.run('t.value'), 'пр[Am]ивет мир', 'vowels only: a new chord snaps to the nearest vowel');
+  a.run("t.value='[C]one [Am/G]two';openPreview()");
+  for (const k of ['b', 'g', 'u', 'k']) {
+    a.run(`cfg.diag='${k}';drawShapes()`);
+    eq(a.run("$('pvBody').querySelectorAll('.sg>.dg svg').length"), 2, 'shapes ' + k + ': one per chord');
+  }
+  eq(a.run("[...$('pvBody').querySelectorAll('.sg b')].map(b=>b.textContent).join()"), 'C,Am/G', 'shapes leave the chord names intact');
+  eq(a.problems, [], 'no page errors');
+  a.close();
+}
+
 console.log(bad ? '\n' + bad + ' of ' + n + ' logic check(s) FAILED' : '\nAll ' + n + ' logic checks passed');
 process.exit(bad ? 1 : 0);

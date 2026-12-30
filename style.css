@@ -809,3 +809,14 @@ input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(-
 #pvLock{flex:none;width:44px;padding:0}
 #pv #liveBar{padding:3px 10px}
 #pv #liveBar button{min-height:34px;padding:3px 14px}
+/* мінісхеми над акордами у Live */
+#pvBody[data-dg]:not([data-dg=""]) .sg{vertical-align:bottom}
+.sg .dg{display:block;width:42px;margin-right:6px;color:var(--mut);font-style:normal;line-height:0}
+.sg .dg svg{display:block;width:100%;height:auto}
+#pvBody[data-dg="k"] .sg .dg{width:72px}
+.sg .dg:has(+b.now){color:var(--ink);outline:2px solid var(--ch);outline-offset:1px;border-radius:6px}
+/* панель обраного акорду в редакторі */
+#chordBar{position:sticky;bottom:6px;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:0 6px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--sheet)}
+#chordBar[hidden]{display:none}
+#chordBar button{min-height:40px;min-width:40px;padding:4px 12px}
+#chordBar b{min-width:44px;text-align:center;color:var(--ch);font:700 18px var(--mono)}

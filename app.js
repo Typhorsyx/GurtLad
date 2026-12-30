@@ -1942,3 +1942,105 @@ addEventListener('popstate',e=>{
 });
 new MutationObserver(laterBack).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','data-view']});
 addEventListener('load',()=>setTimeout(laterBack));
+
+/* Live: маленька схема над кожним акордом (бас, гітара, укулеле, клавіші) */
+Object.assign(D,{dgBtn:['Shapes','Схеми'],dgOff:['off','вимк.']});
+const DG=['','b','g','u','k'],DG_NAME={b:'bassG',g:'guitar',u:'ukulele',k:'piano'};
+/* бас: лише одна нота — струна (літера зліва) і лад (число в кружку) */
+function miniBass(c){
+  const p=bassRoots(c)[0],y=26-p.s*7;
+  return '<svg viewBox="0 0 40 32">'+[5,12,19,26].map(v=>`<path d="M10 ${v}H39" stroke="currentColor" opacity=".35"/>`).join('')
+    +`<text x="4" y="${y+3.5}" text-anchor="middle" font-size="10" fill="currentColor">${'EAD'[p.s]}</text><circle cx="24" cy="${y}" r="6.5" style="fill:var(--ch)"/><text x="24" y="${y+3.5}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--sheet)">${p.f}</text></svg>`;
+}
+function miniFrets(f){
+  if(!f)return '';
+  const n=f.length,fr=f.filter(v=>v>0),base=Math.max(0,...fr)<=4?1:Math.min(...fr),w=(n-1)*6;
+  let s=`<svg viewBox="0 0 ${w+18} 40" stroke="currentColor">`;
+  for(let i=0;i<5;i++)s+=`<path d="M14 ${8+i*8}h${w}" opacity=".35" stroke-width="${!i&&base===1?2.5:1}"${!i&&base===1?' style="opacity:1"':''}/>`;
+  f.forEach((v,i)=>{const x=14+i*6;s+=`<path d="M${x} 8v32" opacity=".35"/>`;
+    if(v>0)s+=`<circle cx="${x}" cy="${12+(v-base)*8}" r="2.8" style="fill:var(--ch);stroke:none"/>`;
+    else s+=v?`<path d="M${x-2} 2l4 4m0-4l-4 4"/>`:`<circle cx="${x}" cy="4" r="2" fill="none"/>`});
+  if(base>1)s+=`<text x="6" y="15" text-anchor="middle" font-size="9" fill="currentColor" stroke="none">${base}</text>`;
+  return s+'</svg>';
+}
+function miniShape(name,type){
+  const n=name.replace(/♭/g,'b').replace(/♯/g,'#');if(!CHORD.test(n))return '';
+  const c=parseChord(sounding(n,type).replace(/♭/g,'b').replace(/♯/g,'#'));
+  if(type==='b')return miniBass(c);
+  if(type==='g')return miniFrets(shape(c));
+  if(type==='u')return miniFrets(ukeForms(c)[0]);
+  return pianoSvg(c).replace(/<small>.*<\/small>/,'');
+}
+function drawShapes(){
+  $('pvBody').querySelectorAll('.dg').forEach(e=>e.remove());
+  const type=DG_NAME[cfg.diag]?cfg.diag:'';
+  $('pvBody').dataset.dg=type;if(!type)return;
+  $('pvBody').querySelectorAll('.sg b').forEach(b=>{
+    if(!b.textContent)return;
+    /* b.textContent has the superscripts glued in, which parses back to the same chord */
+    const svg=miniShape(b.textContent,type);if(svg)b.before(el('i',{className:'dg',innerHTML:svg}));
+  });
+}
+const dgBtn=el('button',{id:'pvDg',type:'button'});
+function markShapes(){dgBtn.textContent=T('dgBtn')+': '+(DG_NAME[cfg.diag]?T(DG_NAME[cfg.diag]):T('dgOff'));dgBtn.classList.toggle('on',!!DG_NAME[cfg.diag])}
+dgBtn.onclick=()=>{cfg.diag=DG[(DG.indexOf(cfg.diag||'')+1)%DG.length];store('cfg',cfg);markShapes();drawShapes()};
+$('pvKey').append(dgBtn);markShapes();
+new MutationObserver(drawShapes).observe($('pvBody'),{childList:true});
+$('lang').addEventListener('change',markShapes);
+
+/* редактор: панель обраного акорду (перемістити, видалити) та вставка перед голосною */
+Object.assign(D,{cbDel:['Delete','Видалити'],cbMany:['Delete mode','Режим видалення'],cbManyOn:['Tap chords to delete them','Торкайтесь акордів, щоб видалити'],cbVowel:['Vowels only','Лише голосні']});
+const VOW=/[аеєиіїоуюяыэёaeiouyáéíóúü]/i,LETTER=/[\p{L}'’]/u;
+let barOn=false,delMany=false,barSong=curId;
+const bar=el('div',{id:'chordBar',hidden:true});scroller.append(bar);
+const tokens=s=>[...s.matchAll(/\[([^\]\n]*)\]/g)].map(m=>({a:m.index,b:m.index+m[0].length,name:m[1].trim()}));
+function chordAt(){
+  const p=t.selectionStart;if(p!==t.selectionEnd)return null;
+  const list=tokens(t.value).filter(x=>CHORD.test(x.name));
+  return list.find(x=>p>x.a&&p<x.b)||list.find(x=>p===x.b)||list.find(x=>p===x.a)||null;
+}
+function dropChord(c){t.value=t.value.slice(0,c.a)+t.value.slice(c.b);t.setSelectionRange(c.a,c.a);record()}
+/* dir: -1 / 1; word: стрибок до сусіднього слова */
+function moveChord(dir,word){
+  const c=chordAt();if(!c)return;
+  const token=t.value.slice(c.a,c.b),rest=t.value.slice(0,c.a)+t.value.slice(c.b);
+  const from=rest.lastIndexOf('\n',c.a-1)+1,nl=rest.indexOf('\n',c.a),to=nl<0?rest.length:nl,inside=tokens(rest);
+  let q=c.a;
+  for(q+=dir;q>=from&&q<=to;q+=dir){
+    if(inside.some(x=>q>x.a&&q<x.b))continue;
+    if(word){if(LETTER.test(rest[q]||'')&&!LETTER.test(rest[q-1]||''))break}
+    else if(!cfg.vowel||VOW.test(rest[q]||''))break;
+  }
+  if(q<from||q>to)return;
+  if(word&&cfg.vowel){const v=rest.slice(q,to).search(VOW);if(v>=0)q+=v}
+  t.value=rest.slice(0,q)+token+rest.slice(q);t.setSelectionRange(q+1,q+1);record();reveal();
+}
+/* найближча голосна в слові під курсором */
+function vowelSpot(p){
+  const v=t.value;let a=p,b=p;
+  while(a>0&&LETTER.test(v[a-1]))a--;
+  while(b<v.length&&LETTER.test(v[b]))b++;
+  const inChord=tokens(v).some(x=>p>x.a&&p<x.b);if(a===b||inChord)return p;
+  let best=p,d=Infinity;
+  for(let i=a;i<b;i++)if(VOW.test(v[i])&&Math.abs(i-p)<d){d=Math.abs(i-p);best=i}
+  return best;
+}
+const plainChord=chord;
+chord=function(name){
+  if(cfg.vowel&&t.selectionStart===t.selectionEnd){const p=vowelSpot(t.selectionStart);t.setSelectionRange(p,p)}
+  barOn=true;plainChord(name);
+};
+function chordBar(){
+  if(barSong!==curId){barSong=curId;barOn=false;delMany=false}
+  const c=barOn?chordAt():null;bar.hidden=!c&&!delMany;if(bar.hidden)return;
+  /* pointerdown з preventDefault: клавіатура на телефоні не ховається */
+  const b=(text,fn,cls='')=>el('button',{type:'button',textContent:text,className:cls,onpointerdown:e=>e.preventDefault(),onclick:fn});
+  if(delMany){bar.replaceChildren(el('span',{textContent:T('cbManyOn')}),b(T('done'),()=>{delMany=false;chordBar()},'on'));return}
+  bar.replaceChildren(b('«',()=>moveChord(-1,true)),b('‹',()=>moveChord(-1)),el('b',{},pretty(c.name)),b('›',()=>moveChord(1)),b('»',()=>moveChord(1,true)),
+    b('✕ '+T('cbDel'),()=>dropChord(chordAt()),'danger'),b(T('cbMany'),()=>{delMany=true;chordBar()}),
+    b(T('cbVowel'),()=>{cfg.vowel=!cfg.vowel;store('cfg',cfg);chordBar()},cfg.vowel?'on':''));
+}
+t.addEventListener('click',()=>{barOn=true;const c=chordAt();if(delMany&&c)dropChord(c);else chordBar()});
+t.addEventListener('keyup',()=>{barOn=true;chordBar()});
+const barPaint=paint;paint=function(){barPaint();chordBar()};
+$('lang').addEventListener('change',chordBar);
