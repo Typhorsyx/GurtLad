@@ -1564,7 +1564,19 @@ $('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBas
 /* плавне підсвічування слів між відмітками акордів (час слів приблизний: за складами, не довше удару на склад) */
 D.sing=['Highlight sung words','Підсвічувати слова, що співаються'];
 /* хвіст світла: кожен шматок тексту має свій час, підсвітка в'їжджає по літерах і згасає рівномірно, незалежно від акордів */
-const SING_IN=.15,SING_HOLD=1,SING_OUT=2.4,SING_AHEAD=.15;   /* секунди: м'який край, повна яскравість, згасання, випередження */
+const SING_HOLD=1,SING_OUT=2.4,SING_AHEAD=.25;   /* секунди: повна яскравість, згасання, випередження */
+/* фронт світла по складах: на початку шматка вже горить перший склад, далі край доходить до кожної голосної у свій час */
+function singPts(text,d,n,beat){
+  const v=[...text.matchAll(/[аеєиіїоуюяыэёaeiouyáéíóúü]/gi)];
+  if(!v.length)return [[0,0],[d,1]];
+  const pts=v.map((m,i)=>[i*d/Math.max(n,v.length),(m.index+1)/text.length]),last=pts[pts.length-1][0];
+  pts.push([Math.min(d,last+beat),1]);return pts;
+}
+function singFront(pts,u){
+  if(u<0)return -1;
+  for(let i=1;i<pts.length;i++){const [t1,x1]=pts[i];if(u<t1){const [t0,x0]=pts[i-1];return 100*(x0+(x1-x0)*(u-t0)/(t1-t0))}}
+  return 101;
+}
 var singKey='',singParts=[],singLit=new Set();
 let singBpm=()=>S.bpm;
 function singClear(){singLit.forEach(e=>e.classList.remove('sing'));singLit.clear()}
@@ -1574,7 +1586,7 @@ function singPlan(tm){
   const beat=60/(parseFloat(String(singBpm()).replace(',','.'))||80),out=[];
   const bar=beat*(parseInt(S.sig,10)||4),line=e=>e.closest('.ln');
   const sum=list=>list.reduce((s,x)=>s+x[1],0);
-  const put=(list,s,long)=>{const total=sum(list);for(const [e,n] of list){const d=long*n/total;out.push({e,s,d});s+=d}};
+  const put=(list,s,long)=>{const total=sum(list);for(const [e,n] of list){const d=long*n/total,text=e.textContent;out.push({e,s,d,pts:singPts(text,d,n,beat),edge:100/(text.length||1)});s+=d}};
   for(let k=0;k<tm.length;k++){
     if(tm[k]==null||at(k)<0)continue;
     let j=k+1;while(j<tm.length&&tm[j]==null)j++;
@@ -1593,7 +1605,8 @@ function singPlan(tm){
     const lead=list.filter(([e])=>line(e)===nextLine&&nextLine!==line(all[at(k)]));
     const main=list.filter(x=>!lead.includes(x));
     const gap=j<tm.length?tm[j]-tm[k]:Infinity;
-    const leadTime=lead.length?Math.min(sum(lead)*beat,gap*(main.length?.5:1)):0;
+    /* затакт співається швидко (пів удару на склад) і не забирає в останнього акорду більше, ніж його частка складів */
+    const leadTime=lead.length?Math.min(sum(lead)*beat*.5,gap*(main.length?sum(lead)/(sum(lead)+sum(main)):1)):0;
     const room=gap-leadTime,plain=sum(main)*beat;
     /* слова тягнуться на весь проміжок; якщо лишається понад два такти, це програш */
     if(main.length)put(main,tm[k],room<=plain*1.6+2*bar?room:plain*1.3);
@@ -1605,14 +1618,14 @@ function sing(i,tm,t){
   if(!cfg.sing||rec){singClear();return}
   const key=tm.join()+'|'+singBpm();
   if(key!==singKey||singParts.body!==events[0]){singClear();singKey=key;singParts=singPlan(tm);singParts.body=events[0]}
-  for(const {e,s,d} of singParts){
+  for(const {e,s,d,pts,edge} of singParts){
     const age=t-s+SING_AHEAD;
     if(age<=0||age>=d+SING_HOLD+SING_OUT){if(singLit.delete(e))e.classList.remove('sing');continue}
     /* clamped: a finished letter keeps the same value and is not repainted every frame */
-    const pct=sec=>Math.max(-1,Math.min(101,sec/d*100)).toFixed(1)+'%';
+    const pct=x=>Math.min(101,x).toFixed(1)+'%',front=singFront(pts,age);
     const set=(k,v)=>{if(e.style.getPropertyValue(k)!==v)e.style.setProperty(k,v)};
-    set('--a',pct(age-SING_HOLD-SING_OUT));set('--b',pct(age-SING_HOLD));
-    set('--c',pct(age-SING_IN));set('--d',pct(age));
+    set('--a',pct(singFront(pts,age-SING_HOLD-SING_OUT)));set('--b',pct(singFront(pts,age-SING_HOLD)));
+    set('--c',pct(front));set('--d',pct(front+edge));
     if(!singLit.has(e)||!e.classList.contains('sing'))e.classList.add('sing');singLit.add(e);
   }
 }
