@@ -1559,7 +1559,7 @@ $('pvKey').append(bassBtn);$('lang').addEventListener('change',markBass);markBas
 /* плавне підсвічування слів між відмітками акордів (час слів приблизний: за складами, не довше удару на склад) */
 D.sing=['Highlight sung words','Підсвічувати слова, що співаються'];
 /* хвіст світла: кожен шматок тексту має свій час, підсвітка в'їжджає по літерах і згасає рівномірно, незалежно від акордів */
-const SING_IN=.3,SING_HOLD=1,SING_OUT=2.4;   /* секунди: м'який край, повна яскравість, згасання */
+const SING_IN=.15,SING_HOLD=1,SING_OUT=2.4,SING_AHEAD=.15;   /* секунди: м'який край, повна яскравість, згасання, випередження */
 var singKey='',singParts=[],singLit=new Set();
 let singBpm=()=>S.bpm;
 function singClear(){singLit.forEach(e=>e.classList.remove('sing'));singLit.clear()}
@@ -1567,6 +1567,9 @@ function singPlan(tm){
   const all=[...$('pvBody').querySelectorAll('.sg>span,.ln:not(.n)')].filter(e=>e.tagName==='SPAN'||!e.querySelector('.sg'));
   const at=k=>events[k]?all.indexOf(events[k].nextElementSibling):-1;
   const beat=60/(parseFloat(String(singBpm()).replace(',','.'))||80),out=[];
+  const bar=beat*(parseInt(S.sig,10)||4),line=e=>e.closest('.ln');
+  const sum=list=>list.reduce((s,x)=>s+x[1],0);
+  const put=(list,s,long)=>{const total=sum(list);for(const [e,n] of list){const d=long*n/total;out.push({e,s,d});s+=d}};
   for(let k=0;k<tm.length;k++){
     if(tm[k]==null||at(k)<0)continue;
     let j=k+1;while(j<tm.length&&tm[j]==null)j++;
@@ -1575,14 +1578,21 @@ function singPlan(tm){
       let n=(e.textContent.match(/[аеєиіїоуюяыэёaeiouyáéíóúü]/gi)||[]).length;
       const next=all[all.indexOf(e)+1];
       if(!n&&/\p{L}/u.test(e.textContent))n=.4;   /* «в», «з», «л» перед акордом теж фарбуються */
-      if(n&&(!next||next.closest('.ln')!==e.closest('.ln')))n+=.7;   /* кінець рядка тягнуть довше */
+      /* кінець рядка тягнуть довше, кінець секції ще довше */
+      if(n&&(!next||line(next)!==line(e)))n+=!next||next.closest('.frame')!==e.closest('.frame')?2.5:1.3;
       return [e,n];
     }).filter(x=>x[1]);
-    const total=list.reduce((s,x)=>s+x[1],0);if(!total)continue;
-    const gap=j<tm.length?tm[j]-tm[k]:Infinity,plain=total*beat;
-    /* проміжок трохи довший за слова: розтягуємо на весь; значно довший: це програш */
-    const long=gap<=plain*1.6?gap:plain;
-    let s=tm[k];for(const [e,n] of list){const d=long*n/total;out.push({e,s,d});s+=d}
+    if(!list.length)continue;
+    /* слова наступного рядка перед його першим акордом (затакт) співаються в самому кінці проміжку */
+    const nextLine=j<tm.length&&all[at(j)]?line(all[at(j)]):null;
+    const lead=list.filter(([e])=>line(e)===nextLine&&nextLine!==line(all[at(k)]));
+    const main=list.filter(x=>!lead.includes(x));
+    const gap=j<tm.length?tm[j]-tm[k]:Infinity;
+    const leadTime=lead.length?Math.min(sum(lead)*beat,gap*(main.length?.5:1)):0;
+    const room=gap-leadTime,plain=sum(main)*beat;
+    /* слова тягнуться на весь проміжок; якщо лишається понад два такти, це програш */
+    if(main.length)put(main,tm[k],room<=plain*1.6+2*bar?room:plain*1.3);
+    if(lead.length)put(lead,tm[j]-leadTime,leadTime);
   }
   return out;
 }
@@ -1591,7 +1601,7 @@ function sing(i,tm,t){
   const key=tm.join()+'|'+singBpm();
   if(key!==singKey||singParts.body!==events[0]){singClear();singKey=key;singParts=singPlan(tm);singParts.body=events[0]}
   for(const {e,s,d} of singParts){
-    const age=t-s;
+    const age=t-s+SING_AHEAD;
     if(age<=0||age>=d+SING_HOLD+SING_OUT){if(singLit.delete(e))e.classList.remove('sing');continue}
     const pct=sec=>(sec/d*100).toFixed(1)+'%';
     e.style.setProperty('--a',pct(age-SING_HOLD-SING_OUT));e.style.setProperty('--b',pct(age-SING_HOLD));
@@ -1840,7 +1850,7 @@ $('lang').addEventListener('change',headText);headText();
 /* Live: панелі самі ховаються під час гри; кнопка в кутку повертає їх */
 const focusBtn=el('button',{id:'pvFocus'});$('pv').append(focusBtn);
 let focusAt=Date.now(),wasBusy=false;
-const focusSet=on=>{$('pv').classList.toggle('focus',on);if(on)$('pv').append(focusBtn);else $('pvSet').before(focusBtn);focusBtn.textContent=on?'☰':'⤢';focusBtn.setAttribute('aria-label',on?'Show panels':'Hide panels');focusBtn.setAttribute('aria-pressed',on)};
+const focusSet=on=>{if(focusBtn.textContent&&$('pv').classList.contains('focus')===on)return;$('pv').classList.toggle('focus',on);if(on)$('pv').append(focusBtn);else $('pvSet').before(focusBtn);focusBtn.textContent=on?'☰':'⤢';focusBtn.setAttribute('aria-label',on?'Show panels':'Hide panels');focusBtn.setAttribute('aria-pressed',on)};
 const together=()=>$('pv').classList.contains('live')&&!$('pv').classList.contains('wait');
 focusBtn.onclick=()=>{focusAt=Date.now();focusSet(!$('pv').classList.contains('focus'))};
 ['pointerdown','input','keydown'].forEach(n=>$('pv').addEventListener(n,e=>{if(!e.target.closest('#pvBody'))focusAt=Date.now()},true));
@@ -1848,7 +1858,7 @@ focusBtn.onclick=()=>{focusAt=Date.now();focusSet(!$('pv').classList.contains('f
 let lockPick=null;
 const lockBtn=el('button',{id:'pvLock'});$('pvKey').querySelector('label').after(lockBtn);
 const locked=()=>lockPick??together();
-const lockDraw=()=>{const on=locked();$('pv').classList.toggle('keylock',on);lockBtn.textContent=on?'🔒':'🔓';lockBtn.setAttribute('aria-pressed',on);lockBtn.setAttribute('aria-label','Lock key');$('pvView').disabled=on};
+const lockDraw=()=>{const on=locked();if(lockBtn.textContent&&$('pv').classList.contains('keylock')===on&&$('pvView').disabled===on)return;$('pv').classList.toggle('keylock',on);lockBtn.textContent=on?'🔒':'🔓';lockBtn.setAttribute('aria-pressed',on);lockBtn.setAttribute('aria-label','Lock key');$('pvView').disabled=on};
 lockBtn.onclick=()=>{lockPick=!locked();lockDraw()};
 $('pvBtn').addEventListener('click',()=>{lockPick=null;focusAt=Date.now();focusSet(false);lockDraw()});
 setInterval(()=>{
