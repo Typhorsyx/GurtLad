@@ -1139,10 +1139,14 @@ renderKeys=function(){baseKeys();applyTr()};
 const CURVES=[['Sharp / Різко',[.75,0,.9,.15]],['Flash / Спалах',[.9,0,.95,.2]],['ease-in',[.42,0,1,1]],['ease-out',[0,0,.58,1]],['ease-in-out',[.42,0,.58,1]],['linear',[0,0,1,1]]];
 const curveNow=()=>cfg.curve||CURVE,curveText=c=>c.map(v=>+v.toFixed(2)).join(', ');
 let demoRaf=0;
+Object.assign(D,{secsStyle:['Section look','Вид секцій'],secsLine:['Lines','Смужки'],secsBox:['Blocks','Блоки']});
+const secLook=()=>$('pv').classList.toggle('boxsecs',cfg.secStyle==='box');
+secLook();
 function buildOpt(){
   const body=$('pvOptBody');body.innerHTML='';$('pvOptTitle').textContent=T('pvOpt');$('pvOptClose').setAttribute('aria-label',T('close'));
   const save=()=>store('cfg',cfg),h=k=>body.append(el('h3',{textContent:T(k)})),row=(label,c)=>body.append(el('label',{className:'opt'},el('span',{textContent:label}),c));
   h('pvMapH');
+  const secs=options([['',T('secsLine')],['box',T('secsBox')]],cfg.secStyle||'');secs.id='secStyle';secs.onchange=()=>{cfg.secStyle=secs.value;save();secLook();spyPv()};row(T('secsStyle'),secs);
   [['pvMapOn','showMap'],['pvTapPlay','tapPlay']].forEach(([field,label])=>{const c=el('input',{type:'checkbox',id:field,checked:cfg[field]!==false});c.onchange=()=>{cfg[field]=c.checked;save();buildPvMap()};row(T(label),c)});
   const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
   const nm=el('input',{type:'checkbox',id:'pvNoM',checked:!!cfg.bassNoM});nm.onchange=()=>{cfg.bassNoM=nm.checked;save();if(cfg.bass)redrawPv()};row(T('bassNoM'),nm);

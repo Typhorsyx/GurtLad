@@ -511,9 +511,9 @@ body.placing>header{display:none}
 #pvClose{order:-1;flex:none;width:44px;min-height:44px;padding:0;display:grid;place-items:center}
 #pvClose svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pvHead>div{flex:1;min-width:0}
-#pvBody .frame{border:0!important;background:transparent!important;padding:0;margin-top:20px}
-#pvBody .frame>.sec{display:flex;align-items:center;gap:8px;font:800 13px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)!important}
-#pvBody .frame>.sec::before{content:'';width:4px;height:17px;border-radius:2px;background:var(--k,var(--mut))}
+#pv:not(.boxsecs) #pvBody .frame{border:0!important;background:transparent!important;padding:0;margin-top:20px}
+#pv:not(.boxsecs) #pvBody .frame>.sec{display:flex;align-items:center;gap:8px;font:800 13px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)!important}
+#pv:not(.boxsecs) #pvBody .frame>.sec::before{content:'';width:4px;height:17px;border-radius:2px;background:var(--k,var(--mut))}
 @media (max-width:899.98px){
 #pvKey .pickBtn,#pvKey select,#pvBass,#pvKey>button{min-height:42px}
 #pvMap button{width:44px;height:44px}
