@@ -625,6 +625,41 @@ body #tabs{display:none}
 @keyframes fxPulse{from{opacity:.45}to{opacity:1}}
 @keyframes fxSweep{from{transform:translateX(-70%)}to{transform:translateX(70%)}}
 @keyframes fxRise{from{transform:translateY(0)}to{transform:translateY(-190px)}}
+/* gradient themes: soft blurred spots like the old live background; still by default, motion only with .fx */
+:root[data-theme="dawn"]{color-scheme:light;--scheme:light;--look:blur;--bg:#fbeef2;--g1:#fbeef2;--g2:#fbeef2;--g3:#fbeef2;--live:;
+  --ink:#1d1b26;--mut:#4d4a5c;--accent:#4b3fc4;--accent-fill:var(--accent);--on:#fff;--soft:rgba(255,255,255,.7);--soft-ink:#31277f;--ch:#8f3f04;--pv-ch:#8f3f04;--sec:#8c245c;--pv-mut:#423f52;
+  --sheet:rgba(255,255,255,.86);--panel:rgba(255,255,255,.55);--key:rgba(255,255,255,.8);--line:rgba(255,255,255,.9);--pv-sheet:rgba(255,255,255,.6);
+  --paint:radial-gradient(75% 75% at 0% 0%,#ffc9a8,transparent),radial-gradient(70% 70% at 100% 45%,#d3bdff,transparent),radial-gradient(75% 75% at 15% 100%,#b4dcff,transparent),#fbeef2;
+  --layer:radial-gradient(30% 30% at 65% 25%,#ffc9a899,transparent),radial-gradient(32% 32% at 30% 72%,#d3bdff99,transparent);--move:fxDrift 24s ease-in-out infinite alternate}
+:root[data-theme="mint"]{color-scheme:light;--scheme:light;--look:blur;--bg:#eefaf4;--g1:#eefaf4;--g2:#eefaf4;--g3:#eefaf4;--live:;
+  --ink:#1d1b26;--mut:#4d4a5c;--accent:#4b3fc4;--accent-fill:var(--accent);--on:#fff;--soft:rgba(255,255,255,.7);--soft-ink:#31277f;--ch:#8f3f04;--pv-ch:#8f3f04;--sec:#8c245c;--pv-mut:#423f52;
+  --sheet:rgba(255,255,255,.86);--panel:rgba(255,255,255,.55);--key:rgba(255,255,255,.8);--line:rgba(255,255,255,.9);--pv-sheet:rgba(255,255,255,.6);
+  --paint:radial-gradient(75% 75% at 0% 0%,#a9edd2,transparent),radial-gradient(70% 70% at 100% 45%,#b7e2ff,transparent),radial-gradient(75% 75% at 15% 100%,#f1f3a6,transparent),#eefaf4;
+  --layer:radial-gradient(30% 30% at 65% 25%,#a9edd299,transparent),radial-gradient(32% 32% at 30% 72%,#b7e2ff99,transparent);--move:fxDrift 24s ease-in-out infinite alternate}
+:root[data-theme="midnight"]{color-scheme:dark;--scheme:dark;--look:blur;--bg:#0d0f24;--g1:#0d0f24;--g2:#0d0f24;--g3:#0d0f24;--live:;
+  --ink:#f3f2f8;--mut:#c6c3d8;--accent:#b3a8ff;--accent-fill:var(--accent);--on:#16123a;--soft:rgba(255,255,255,.14);--soft-ink:#ded9ff;--ch:#ffc680;--pv-ch:#ffc680;--sec:#f8b4c8;--note:#c0bdd3;--pv-mut:#e0deee;
+  --line:rgba(255,255,255,.16);--key:rgba(255,255,255,.1);--panel:rgba(10,10,24,.45);--hit:rgba(255,205,110,.32);--gl:#ffb08a;--gt:#fff8f0;
+  --lift:45%;--pv-lift:68%;--scrim:rgba(0,0,0,.6);--shadow:rgba(0,0,0,.35);--spot:rgba(255,255,255,.13);--sheet:rgba(23,25,54,.92);--pv-sheet:var(--sheet);
+  --paint:radial-gradient(75% 75% at 0% 0%,#2c3f9e,transparent),radial-gradient(70% 70% at 100% 45%,#5b2f96,transparent),radial-gradient(75% 75% at 15% 100%,#14607e,transparent),#0d0f24;
+  --layer:radial-gradient(30% 30% at 65% 25%,#2c3f9e99,transparent),radial-gradient(32% 32% at 30% 72%,#5b2f9699,transparent);--move:fxDrift 24s ease-in-out infinite alternate}
+:root[data-theme="berry"]{color-scheme:dark;--scheme:dark;--look:blur;--bg:#1c0c1c;--g1:#1c0c1c;--g2:#1c0c1c;--g3:#1c0c1c;--live:;
+  --ink:#f3f2f8;--mut:#c6c3d8;--accent:#b3a8ff;--accent-fill:var(--accent);--on:#16123a;--soft:rgba(255,255,255,.14);--soft-ink:#ded9ff;--ch:#ffc680;--pv-ch:#ffc680;--sec:#f8b4c8;--note:#c0bdd3;--pv-mut:#e0deee;
+  --line:rgba(255,255,255,.16);--key:rgba(255,255,255,.1);--panel:rgba(10,10,24,.45);--hit:rgba(255,205,110,.32);--gl:#ffb08a;--gt:#fff8f0;
+  --lift:45%;--pv-lift:68%;--scrim:rgba(0,0,0,.6);--shadow:rgba(0,0,0,.35);--spot:rgba(255,255,255,.13);--sheet:rgba(46,22,46,.92);--pv-sheet:var(--sheet);
+  --paint:radial-gradient(75% 75% at 0% 0%,#8a2364,transparent),radial-gradient(70% 70% at 100% 45%,#4a2a8c,transparent),radial-gradient(75% 75% at 15% 100%,#8c3040,transparent),#1c0c1c;
+  --layer:radial-gradient(30% 30% at 65% 25%,#8a236499,transparent),radial-gradient(32% 32% at 30% 72%,#4a2a8c99,transparent);--move:fxDrift 24s ease-in-out infinite alternate}
+:root[data-theme="lagoon"]{color-scheme:dark;--scheme:dark;--look:blur;--bg:#06181c;--g1:#06181c;--g2:#06181c;--g3:#06181c;--live:;
+  --ink:#f3f2f8;--mut:#c6c3d8;--accent:#b3a8ff;--accent-fill:var(--accent);--on:#16123a;--soft:rgba(255,255,255,.14);--soft-ink:#ded9ff;--ch:#ffc680;--pv-ch:#ffc680;--sec:#f8b4c8;--note:#c0bdd3;--pv-mut:#e0deee;
+  --line:rgba(255,255,255,.16);--key:rgba(255,255,255,.1);--panel:rgba(10,10,24,.45);--hit:rgba(255,205,110,.32);--gl:#ffb08a;--gt:#fff8f0;
+  --lift:45%;--pv-lift:68%;--scrim:rgba(0,0,0,.6);--shadow:rgba(0,0,0,.35);--spot:rgba(255,255,255,.13);--sheet:rgba(12,40,46,.92);--pv-sheet:var(--sheet);
+  --paint:radial-gradient(75% 75% at 0% 0%,#0f6f70,transparent),radial-gradient(70% 70% at 100% 45%,#1d4f8f,transparent),radial-gradient(75% 75% at 15% 100%,#2b6b42,transparent),#06181c;
+  --layer:radial-gradient(30% 30% at 65% 25%,#0f6f7099,transparent),radial-gradient(32% 32% at 30% 72%,#1d4f8f99,transparent);--move:fxDrift 24s ease-in-out infinite alternate}
+:root[data-look="blur"] body,:root[data-look="blur"] :is(#pv,#lib,#set){background:var(--paint)}
+:root[data-look="blur"] body{background-attachment:fixed}
+:root[data-look="blur"] :is(#lib,#set) .sheet{background:transparent}
+:root[data-look="blur"] :is(#pv,#lib,#set){isolation:isolate}
+:root[data-look="blur"] body::after,:root[data-look="blur"] :is(#pv,#lib,#set)::before{content:'';position:fixed;inset:-25%;z-index:-1;pointer-events:none;background:var(--layer)}
+:root.fx[data-look="blur"] body::after,:root.fx[data-look="blur"] :is(#pv,#lib,#set)::before{animation:var(--move)}
 @media (prefers-reduced-motion:reduce){body::after,#pv::before,#lib::before,#set::before{animation:none!important}}
 
 /* more live themes: static picture always, motion only with .fx */
@@ -767,6 +802,8 @@ input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(-
 /* Live: чистий екран і замок тональності */
 #pv.focus :is(.pvHead,#pvKey,#setNav,#pvAudio,#liveBar){display:none}
 #pvFocus{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;width:44px;height:44px;padding:0;opacity:.75;background:var(--sheet)}
+/* own layer: Chrome/WebView does not redraw the button when chords under it animate */
+#pv.focus #pvFocus{transform:translateZ(0);will-change:transform;backface-visibility:hidden;opacity:1}
 #pv:not(.focus) #pvFocus{position:static;flex:none;width:36px;height:36px;min-height:0;opacity:1}
 #pv.keylock #pvKey label:first-of-type{pointer-events:none;opacity:.45}
 #pvLock{flex:none;width:44px;padding:0}

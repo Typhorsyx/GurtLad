@@ -278,14 +278,15 @@ Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['
 const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:false,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
 const baseTheme=document.documentElement.getAttribute('data-theme');
 // Theme list: id -> [English, Українська]. Colours of each theme are one block in style.css
-const THEMES={auto:['System','Як у системі'],light:['Light','Світла'],dark:['Dark','Темна'],stage:['Stage','Сцена'],ocean:['Ocean','Океан'],forest:['Forest','Ліс'],sunset:['Sunset','Захід'],aurora:['Aurora','Сяйво'],neon:['Neon','Неон'],glass:['Liquid glass','Рідке скло'],acoustic:['Acoustic','Акустика'],pedal:['Pedalboard','Педалборд'],depth:['Deep sea','Глибина'],nebula:['Nebula','Туманність'],holo:['Hologram','Голограма'],lava:['Lava','Лава'],arcade:['Arcade 8-bit','Аркада 8-біт'],sakura:['Sakura','Сакура'],ice:['Winter ice','Зимовий лід'],marble:['Marble','Мармур'],graffiti:['Graffiti','Графіті'],score:['Sheet music','Нотний аркуш'],brick:['Neon sign','Неонова вивіска'],carbon:['Carbon','Карбон'],desert:['Desert','Пустеля']};
+const THEMES={auto:['System','Як у системі'],light:['Light','Світла'],dark:['Dark','Темна'],stage:['Stage','Сцена'],ocean:['Ocean','Океан'],forest:['Forest','Ліс'],sunset:['Sunset','Захід'],aurora:['Aurora','Сяйво'],neon:['Neon','Неон'],glass:['Liquid glass','Рідке скло'],acoustic:['Acoustic','Акустика'],pedal:['Pedalboard','Педалборд'],depth:['Deep sea','Глибина'],nebula:['Nebula','Туманність'],holo:['Hologram','Голограма'],lava:['Lava','Лава'],arcade:['Arcade 8-bit','Аркада 8-біт'],sakura:['Sakura','Сакура'],ice:['Winter ice','Зимовий лід'],marble:['Marble','Мармур'],graffiti:['Graffiti','Графіті'],score:['Sheet music','Нотний аркуш'],brick:['Neon sign','Неонова вивіска'],carbon:['Carbon','Карбон'],desert:['Desert','Пустеля'],dawn:['Dawn','Світанок'],mint:['Mint','М’ята'],midnight:['Midnight','Опівніч'],berry:['Berry','Ягода'],lagoon:['Lagoon','Лагуна']};
+const BLUR=['dawn','mint','midnight','berry','lagoon'];
 const sysDark=matchMedia('(prefers-color-scheme:dark)');
 let liveList=[],liveWhite=.12;
 function applyTheme(){
   const own=cfg.theme!=='auto'&&Object.prototype.hasOwnProperty.call(THEMES,cfg.theme),el0=document.documentElement;
   el0.setAttribute('data-theme',own?cfg.theme:baseTheme||(sysDark.matches?'dark':'light'));
   const cs=getComputedStyle(el0),v=k=>cs.getPropertyValue(k).trim();
-  el0.setAttribute('data-scheme',v('--scheme')||'light');
+  el0.setAttribute('data-scheme',v('--scheme')||'light');el0.setAttribute('data-look',v('--look'));
   liveList=v('--live').split(',').map(x=>x.trim()).filter(Boolean);liveWhite=+v('--live-white')||.12;
   const meta=document.querySelector('meta[name="theme-color"]');if(meta&&v('--bg'))meta.content=v('--bg');
 }
@@ -779,7 +780,7 @@ function glow(i,tm,t){
   }
   if(glowEl&&glowEl!==el){glowEl.classList.remove('soon');glowEl.removeAttribute('style')}
   glowEl=el;if(!el)return;
-  el.classList.add('soon');
+  if(!el.classList.contains('soon'))el.classList.add('soon');
   el.style.setProperty('--g',g.toFixed(3));
 }
 function tick(){
@@ -1603,10 +1604,12 @@ function sing(i,tm,t){
   for(const {e,s,d} of singParts){
     const age=t-s+SING_AHEAD;
     if(age<=0||age>=d+SING_HOLD+SING_OUT){if(singLit.delete(e))e.classList.remove('sing');continue}
-    const pct=sec=>(sec/d*100).toFixed(1)+'%';
-    e.style.setProperty('--a',pct(age-SING_HOLD-SING_OUT));e.style.setProperty('--b',pct(age-SING_HOLD));
-    e.style.setProperty('--c',pct(age-SING_IN));e.style.setProperty('--d',pct(age));
-    e.classList.add('sing');singLit.add(e);
+    /* clamped: a finished letter keeps the same value and is not repainted every frame */
+    const pct=sec=>Math.max(-1,Math.min(101,sec/d*100)).toFixed(1)+'%';
+    const set=(k,v)=>{if(e.style.getPropertyValue(k)!==v)e.style.setProperty(k,v)};
+    set('--a',pct(age-SING_HOLD-SING_OUT));set('--b',pct(age-SING_HOLD));
+    set('--c',pct(age-SING_IN));set('--d',pct(age));
+    if(!singLit.has(e)||!e.classList.contains('sing'))e.classList.add('sing');singLit.add(e);
   }
 }
 /* колір підсвітки слів */
@@ -1672,7 +1675,7 @@ let secSeen=[];
 document.head.append(el('style',{textContent:'#secChords{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;flex:none;max-height:24vh;overflow:auto;padding:6px 10px}#secChords[hidden]{display:none}#secChords small{width:100%;text-align:center;color:var(--mut)}#secChords span{font:700 20px "JetBrains Mono",monospace;color:var(--ch);padding:3px 10px;border-radius:10px;border:2px solid transparent}#secChords span.cur{border-color:currentColor;background:color-mix(in srgb,currentColor 16%,transparent)}'}));
 $('pvBody').before(secBox);$('pvKey').append(secBtn);
 function secDraw(){
-  if(!cfg.secChords||$('pv').hidden){secBox.hidden=true;secSeen=[];return}
+  if(!cfg.secChords||$('pv').hidden){if(!secBox.hidden)secBox.hidden=true;secSeen=[];return}
   const body=$('pvBody'),now=body.querySelector('.sg b.now'),top=body.getBoundingClientRect().top+40;
   const frames=[...body.querySelectorAll('.frame')],frame=now?.closest('.frame')||frames.find(f=>f.getBoundingClientRect().bottom>top)||frames[0];
   if(frame===secSeen[0]&&now===secSeen[1])return;
@@ -1827,7 +1830,8 @@ function themeGrid(select){
     const b=el('button',{type:'button',onclick:()=>{select.value=k;select.onchange();mark()}},view,el('small',{textContent:THEMES[k][lg?1:0]}));
     b.dataset.theme=k;return b;
   };
-  [[T('thSimple'),simple],[T('thFx'),Object.keys(THEMES).filter(k=>!simple.includes(k))]].forEach(([title,keys])=>wrap.append(el('h3',{textContent:title}),el('div',{className:'thRow'},...keys.map(card))));
+  D.thBlur=['Gradients','Градієнти'];
+  [[T('thSimple'),simple],[T('thBlur'),BLUR],[T('thFx'),Object.keys(THEMES).filter(k=>!simple.includes(k)&&!BLUR.includes(k))]].forEach(([title,keys])=>wrap.append(el('h3',{textContent:title}),el('div',{className:'thRow'},...keys.map(card))));
   const rowEl=select.closest('.opt');rowEl.hidden=true;rowEl.after(wrap);mark();
 }
 
