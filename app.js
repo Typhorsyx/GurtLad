@@ -278,7 +278,7 @@ Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['
 const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:false,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
 const baseTheme=document.documentElement.getAttribute('data-theme');
 // Theme list: id -> [English, Українська]. Colours of each theme are one block in style.css
-const THEMES={auto:['System','Як у системі'],light:['Light','Світла'],dark:['Dark','Темна'],stage:['Stage','Сцена'],ocean:['Ocean','Океан'],forest:['Forest','Ліс'],sunset:['Sunset','Захід']};
+const THEMES={auto:['System','Як у системі'],light:['Light','Світла'],dark:['Dark','Темна'],stage:['Stage','Сцена'],ocean:['Ocean','Океан'],forest:['Forest','Ліс'],sunset:['Sunset','Захід'],aurora:['Aurora','Сяйво'],neon:['Neon','Неон'],glass:['Liquid glass','Рідке скло'],acoustic:['Acoustic','Акустика'],pedal:['Pedalboard','Педалборд'],depth:['Deep sea','Глибина']};
 const sysDark=matchMedia('(prefers-color-scheme:dark)');
 let liveList=[],liveWhite=.12;
 function applyTheme(){
@@ -804,7 +804,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* перелив кольорів: блакитний, бірюза, лайм, пурпур, персик. У кожному рядку 3 кольори фону та світіння */
-D.oShift=['Color-shifting background','Перелив кольорів фону'];
+D.oShift=['Live background','Живий фон'];
 const PROPS=['--g1','--g2','--g3','--gl'],SEG=11000,still=matchMedia('(prefers-reduced-motion:reduce)');
 const rgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
 /* легкий фон: крихітне полотно, розтягнуте на екран (розмиття безкоштовне) */
@@ -812,7 +812,7 @@ const canvases=[document.body,$('pv')].map(h=>{const c=document.createElement('c
 let glowColor='';
 function shiftColors(){
   if(document.hidden)return;const root=document.documentElement,off=LITE||!cfg.shift||!liveList.length;
-  root.classList.toggle('calm',off);
+  root.classList.toggle('calm',off);root.classList.toggle('fx',!LITE&&!!cfg.shift);
   if(off){$('pv').style.removeProperty('--gl');glowColor='';return}
   const list=liveList;
   const now=Date.now(),pos=now/SEG,i=Math.floor(pos)%list.length,f=pos%1,k=f*f*(3-2*f),a=list[i].split(' '),b=list[(i+1)%list.length].split(' ');
