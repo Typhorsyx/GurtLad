@@ -32,6 +32,19 @@ const J = JSON.stringify;
   a.close();
 }
 
+// ---------- musician roles on Live ----------
+{
+  const a = loadApp();
+  a.run(`t.value='[Verse 1]\\n[C]one [G]two';openPreview();SY.capo=2;cfg.diag='';cfg.sing=false`);
+  a.run(`setRole('key')`);
+  eq(a.run('[capo(),cfg.diag,cfg.bass]'), [0, 'k', false], 'role keys: no capo, keyboard shapes');
+  a.run(`setRole('bas')`);
+  eq(a.run('[cfg.bass,$("pv").dataset.role]'), [true, 'bas'], 'role bass: bass mode on');
+  a.run(`setRole('')`);
+  eq(a.run('[capo(),cfg.diag,!!cfg.bass,cfg.sing]'), [2, '', false, false], 'role All: own settings come back');
+  a.close();
+}
+
 // ---------- transposition (text of the song) ----------
 {
   const a = loadApp(), set = (txt, key = 0, mode = 0) => a.run(`$('mode').value=${mode};names();$('key').value=${key};chords();t.value=${J(txt)};t.setSelectionRange(0,0)`);

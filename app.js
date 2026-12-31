@@ -1993,7 +1993,7 @@ function themeGrid(select){
 /* Live: тон, капо, бас та акорди сховані під однією кнопкою в шапці */
 const keyBtn=el('button',{id:'pvKeyBtn'});
 $('pvSet').before(keyBtn);$('pvKey').append($('pvChords'));
-const keysShow=open=>{$('pv').classList.toggle('keys',open);keyBtn.setAttribute('aria-expanded',open);keyBtn.textContent=keyName(viewShift())+(capo()&&!cfg.bass?' · '+capo():'')+(open?' ▴':' ▾')};
+const keysShow=open=>{$('pv').classList.toggle('keys',open);keyBtn.setAttribute('aria-expanded',open);keyBtn.textContent=keyName(viewShift())+(capo()&&!cfg.bass?' · '+capo():'')+roleTag()+(open?' ▴':' ▾')};
 keyBtn.onclick=()=>keysShow(!$('pv').classList.contains('keys'));
 const keysBase=renderKeys;renderKeys=function(){keysBase();keysShow($('pv').classList.contains('keys'))};
 $('pvBtn').addEventListener('click',()=>keysShow(false));
@@ -2216,3 +2216,42 @@ t.addEventListener('click',()=>{barOn=true;const c=chordAt();if(delMany&&c)dropC
 t.addEventListener('keyup',()=>{barOn=true;chordBar()});
 const barPaint=paint;paint=function(){barPaint();chordBar()};
 $('lang').addEventListener('change',chordBar);
+
+/* ролі музикантів: кожна лише на цьому пристрої, «Усе» повертає ваші власні налаштування */
+Object.assign(D,{roleL:['Role','Роль'],role_:['All','Усе'],role_voc:['Vocals','Вокал'],role_git:['Guitar','Гітара'],role_key:['Keys','Клавіші'],role_bas:['Bass','Бас'],role_drm:['Drums','Барабани']});
+const ROLES={voc:{bass:false,diag:'',sing:true,secChords:false},git:{bass:false,diag:'g',dgStyle:'panel',sing:false,secChords:false},
+  key:{bass:false,diag:'k',dgStyle:'panel',sing:false,secChords:false},bas:{bass:true,diag:'b',dgStyle:'panel',sing:false,secChords:false},
+  drm:{bass:false,diag:'',sing:false,secChords:false}};
+const ROLE_KEYS=['bass','diag','dgStyle','sing','secChords'];
+function roleTag(){return cfg.role&&ROLES[cfg.role]?' · '+T('role_'+cfg.role):''}
+/* капо лише для гітари: решта бачить акорди так, як вони звучать */
+const ownCapo=capo;
+capo=()=>cfg.role&&cfg.role!=='git'?0:ownCapo();
+function roleLook(){
+  const r=ROLES[cfg.role]?cfg.role:'';
+  $('pv').dataset.role=r;bassBtn.hidden=!!r;
+  $('pvCapo').closest('label').hidden=!!r&&r!=='git';
+}
+function setRole(r){
+  if(r&&!cfg.role)cfg.roleBack=Object.fromEntries(ROLE_KEYS.map(k=>[k,cfg[k]]));
+  Object.assign(cfg,r?ROLES[r]:cfg.roleBack);
+  cfg.role=r;roleSel.value=r;store('cfg',cfg);
+  roleLook();markBass();markShapes();secMark();secSeen=[];
+  if(!$('pv').hidden)redrawPv();
+  secDraw();
+}
+const roleSel=el('select',{id:'pvRole'}),roleText=el('span'),roleBox=el('label',{id:'pvRoleBox'},roleText,roleSel);
+function roleNames(){
+  roleText.textContent=T('roleL');
+  roleSel.replaceChildren(...['',...Object.keys(ROLES)].map(k=>el('option',{value:k,textContent:T('role_'+k)})));
+  roleSel.value=ROLES[cfg.role]?cfg.role:'';
+}
+roleSel.onchange=()=>setRole(roleSel.value);
+$('pvKey').append(roleBox);$('lang').addEventListener('change',roleNames);roleNames();roleLook();
+/* акорди не прибираємо з розмітки (за ними йде прокрутка), а лише стискаємо в нуль */
+document.head.append(el('style',{textContent:'#pv #pvRoleBox{flex:1 0 100%;order:-1}#pvKey label[hidden],#pvBass[hidden]{display:none}'+
+  '#pv:is([data-role=voc],[data-role=drm]) .sg b{visibility:hidden;height:0;min-height:0;font-size:0;padding:0;margin:0;overflow:hidden}'+
+  '#pv:is([data-role=voc],[data-role=drm]) :is(#pvChords,#pvDg,#pvSecBtn,#pvAcc){display:none}'+
+  '#pv[data-role=voc] #pvBody .ln{font-size:1.2em}'+
+  '#pv[data-role=drm] #pvBody .ln:not(.n){opacity:.55}#pv[data-role=drm] #pvBody .ln.n{font-size:1.15em;font-weight:800;opacity:1}'}));
+
