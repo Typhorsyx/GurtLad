@@ -13,6 +13,15 @@ const J = JSON.stringify;
   a.close();
 }
 
+// ---------- copying chords from another section ----------
+{
+  const a = loadApp(), song = '[Verse 1]\n[C]Ти мій [G]спаситель\n[Am]Славлю [F]тебе\n\n[Verse 2]\nТи моя фортеця\nВірю в тебе';
+  a.run(`t.value=${J(song)};const S2=sections(t.value);copyChords(S2[1],S2[0])`);
+  eq(a.run('t.value.split("[Verse 2]\\n")[1]'), '[C]Ти моя [G]фортеця\n[Am]Вірю в [F]тебе', 'chords copied by line and syllable');
+  eq(a.run('copyChords(sections(t.value)[1],sections(t.value)[0])'), 0, 'lines that already have chords are not touched');
+  a.close();
+}
+
 // ---------- transposition (text of the song) ----------
 {
   const a = loadApp(), set = (txt, key = 0, mode = 0) => a.run(`$('mode').value=${mode};names();$('key').value=${key};chords();t.value=${J(txt)};t.setSelectionRange(0,0)`);

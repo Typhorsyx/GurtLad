@@ -262,7 +262,7 @@ function variants(key){
   }
   return [...new Set(found.map(b=>b.join('\n').replace(/\n{3,}/g,'\n\n').trim()).filter(Boolean).reverse())];
 }
-function closePick(){$('pick').hidden=true;$('secs').hidden=mode!=='s';$('pane').classList.remove('picking')}
+function closePick(){$('pick').hidden=true;$('secs').hidden=mode!=='s';$('chords').hidden=mode!=='c';$('pane').classList.remove('picking')}
 function add(block){closePick();line(block);tidy()}
 function section(name){
   const key='['+name+(num?' '+num:'')+']',list=cfg.withText?variants(key):[];
@@ -274,6 +274,75 @@ function section(name){
   btn(row,T('titleOnly'),()=>add(key));btn(row,T('cancel'),closePick);
   box.hidden=false;$('secs').hidden=true;$('pane').classList.add('picking');$('pane').scrollTop=0;
 }
+/* перенесення акордів з іншої секції: рядок до рядка, місце за номером складу */
+Object.assign(D,{like:['⇄ Chords like in…','⇄ Акорди як у…'],likeFrom:['Take chords from:','Звідки взяти акорди:'],likeNoSec:['Put the cursor in a section with lyrics','Поставте курсор у секцію з текстом'],likeNoSrc:['No other section has chords yet','Ще немає секції з акордами'],likeHas:['This section already has chords on every line','У цій секції на кожному рядку вже є акорди'],likeDone:['Lines filled: ','Заповнено рядків: ']});
+const LIKE_VOW=/[аеєиіїоуюяыэё]|[aeiouyáéíóúü]+/giu,WORD=/[\p{L}\p{N}'’]/u;
+const vowels=s=>[...s.matchAll(LIKE_VOW)].map(m=>m.index);
+const bare=s=>s.replace(/\[[^\]\n]*\]/g,'');
+function sections(src){
+  const list=[];let cur=null,at=0;
+  for(const raw of src.split('\n')){
+    const s=raw.trim(),h=/^\[[^\]]*\]$/.test(s)&&header(s.slice(1,-1));
+    if(h){cur={name:h.text,start:at,lines:[]};list.push(cur)}
+    else if(cur&&s&&s[0]!=='!'&&vowels(bare(s)).length)cur.lines.push({at,raw});
+    at+=raw.length+1;
+  }
+  return list;
+}
+/* акорди рядка: назва, номер складу і чи стояв прямо перед голосною */
+function chordSpots(line){
+  const out=[];let text='';
+  line.split(/(\[[^\]\n]*\])/).forEach(part=>{
+    if(part[0]==='['&&CHORD.test(part.slice(1,-1).trim()))out.push({name:part,i:text.length});else text+=part;
+  });
+  const v=vowels(text);
+  return {total:v.length,list:out.map(c=>({name:c.name,syl:v.filter(x=>x<c.i).length,vow:v.includes(c.i),start:!c.i||!WORD.test(text[c.i-1]),end:!WORD.test(text.slice(c.i))}))};
+}
+function placeChords(line,from){
+  const v=vowels(line),ins=[];
+  for(const c of from.list){
+    let p=line.trimEnd().length;
+    const at=c.syl*v.length/from.total;let k=Math.round(at);
+    if(c.start){                              /* акорд стояв на початку слова: шукаємо найближчий початок слова */
+      const starts=v.map((x,n)=>{let w=x;while(w&&WORD.test(line[w-1]))w--;return !n||v[n-1]<w?n:-1}).filter(n=>n>=0&&Math.abs(n-at)<=1.5);
+      if(starts.length)k=starts.reduce((b,n)=>Math.abs(n-at)<Math.abs(b-at)?n:b);
+    }
+    if(!c.end&&k<v.length){
+      p=v[k];let w=p;while(w&&WORD.test(line[w-1]))w--;
+      if(!k||v[k-1]<w)p=w;                      /* перший склад слова: на початок слова */
+      else if(!c.vow&&!vowels(line[p-1]).length)p--;
+    }
+    ins.push([p,c.name]);
+  }
+  let out='',last=0;
+  ins.forEach(([p,name],n)=>{p=Math.max(p,last);out+=line.slice(last,p)+(n&&p===last?' ':'')+name;last=p});
+  return out+line.slice(last);
+}
+const hasChord=l=>chordSpots(l).list.length>0;
+function copyChords(target,source){
+  const from=source.lines.map(l=>chordSpots(l.raw)),edits=[];
+  target.lines.forEach((l,i)=>{const f=from[i%from.length];if(f.list.length&&!hasChord(l.raw))edits.push([l,placeChords(l.raw,f)])});
+  let v=t.value;const pos=t.selectionStart;
+  edits.reverse().forEach(([l,next])=>{v=v.slice(0,l.at)+next+v.slice(l.at+l.raw.length)});
+  if(edits.length){t.value=v;t.setSelectionRange(Math.min(pos,v.length),Math.min(pos,v.length));record()}
+  return edits.length;
+}
+function likePick(){
+  const all=sections(t.value),target=all.filter(x=>x.start<=t.selectionStart).pop();
+  if(!target||!target.lines.length)return say(T('likeNoSec'));
+  if(target.lines.every(l=>hasChord(l.raw)))return say(T('likeHas'));
+  const src=all.filter(x=>x!==target&&x.lines.some(l=>hasChord(l.raw)));
+  if(!src.length)return say(T('likeNoSrc'));
+  const base=n=>n.replace(/[\[\]\d\s]/g,'');
+  src.sort((a,b)=>(base(b.name)===base(target.name))-(base(a.name)===base(target.name)));
+  const box=$('pick');box.innerHTML='';
+  box.append(Object.assign(document.createElement('b'),{textContent:target.name+' — '+T('likeFrom')}));
+  src.forEach(x=>btn(box,x.lines.map(l=>l.raw.trim()).join('\n'),()=>{closePick();say(T('likeDone')+copyChords(target,x))},'var').prepend(Object.assign(document.createElement('small'),{textContent:x.name})));
+  const row=Object.assign(document.createElement('div'),{className:'row'});box.append(row);btn(row,T('cancel'),closePick);
+  box.hidden=false;$('chords').hidden=true;$('pane').classList.add('picking');$('pane').scrollTop=0;
+}
+$('likeBtn').onclick=likePick;
+const likeText=()=>{$('likeBtn').textContent=T('like')};$('lang').addEventListener('change',likeText);likeText();
 Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['Search','Пошук'],fmt:['Format','Формат'],copy:['Copy','Копія'],settings:['Settings','Налаштування'],oLang:['Language','Мова'],oTheme:['Theme','Тема'],oSize:['Text size','Розмір тексту'],gTool:['Top buttons','Верхні кнопки'],gEditor:['Editor','Редактор'],gPanel:['Bottom panel','Нижня панель'],gSecs:['Section buttons','Кнопки секцій'],oUndo:['Undo and redo','Назад і вперед'],oLabels:['Button captions','Підписи кнопок'],oMap:['Song structure','Структура пісні'],oAuto:['Auto-format after insert','Автоформат після вставки'],oNote:['! Note button','Кнопка «! Ремарка»']});
 const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:false,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
 const baseTheme=document.documentElement.getAttribute('data-theme');
