@@ -616,7 +616,7 @@ function loop(){
       const s=lv.cur.from+(now-lv.cur.at)/1000,tm=lv.tm;let i=-1;
       for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=s)i=k;
       /* the leader may be looking at another song: highlight only the running one */
-      if(!lv.host||(curId===lv.songId&&!$('pv').hidden)){setNow(i);glow(i,tm,s);sing(i,tm,s)}
+      if(!lv.host||(curId===lv.songId&&!$('pv').hidden)){setNow(i);glow(i,tm,s);sing(i,tm,s);scrollAhead(i,tm,s)}
     }else if(lv.next)info=String(Math.ceil((lv.next.at-now)/1000));
     const box=document.getElementById('lvInfo');if(box&&box.textContent!==info)box.textContent=info;
     liveRaf=requestAnimationFrame(step);

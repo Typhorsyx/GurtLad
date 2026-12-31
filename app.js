@@ -768,6 +768,15 @@ function follow(b){
   if(smooth!=='smooth'){box.scrollTop=glideTo;return}
   if(!gliding){glidePos=box.scrollTop;glideAt=performance.now();gliding=requestAnimationFrame(glideStep)}
 }
+/* прокрутка заздалегідь: за N секунд до акорду, але не раніше ніж за 60% проміжку перед ним */
+Object.assign(D,{ahead:['Scroll ahead','Прокрутка заздалегідь'],aheadOff:['When the chord starts','Коли акорд зазвучав'],aheadSec:['s before the chord','с до акорду'],aheadNote:['How early the screen moves to the next chord. Fast chords scroll a bit later, so you do not lose your place.','Наскільки раніше екран переходить до наступного акорду. На швидких акордах трохи пізніше, щоб не губити місце.']});
+const AHEAD=[0,1,1.5,2,3];
+let aheadAt=-1;
+function scrollAhead(i,tm,t){
+  const lead=cfg.ahead??1.5;let k=i+1;while(k<tm.length&&tm[k]==null)k++;
+  if(!lead||rec||!events[k]||k>=tm.length||tm[k]-t>Math.min(lead,(tm[k]-(i>=0?tm[i]:0))*.6)){aheadAt=-1;return}
+  if(aheadAt!==k){aheadAt=k;follow(events[k])}
+}
 function setNow(i){
   if(i===curI)return;
   events[curI]?.classList.remove('now');curI=i;const b=events[i];if(!b)return;b.classList.add('now');follow(b);
@@ -798,7 +807,7 @@ function glow(i,tm,t){
 function tick(){
   const t=au.currentTime,tm=marks();let i=-1;
   for(let k=0;k<tm.length;k++)if(tm[k]!=null&&tm[k]<=t)i=k;
-  setNow(i);glow(i,tm,t);sing(i,tm,singTime(t));
+  setNow(i);glow(i,tm,t);sing(i,tm,singTime(t));if(!au.paused)scrollAhead(i,tm,t);
   if(document.activeElement!==$('auSeek'))$('auSeek').value=au.duration?t/au.duration*1000:0;
   const clock=mmss(t)+' / '+mmss(au.duration||0);if($('auTime').textContent!==clock)$('auTime').textContent=clock;
   raf=au.paused?0:requestAnimationFrame(tick);
@@ -1160,6 +1169,7 @@ function buildOpt(){
   h('pvMapH');
   const secs=options([['',T('secsLine')],['box',T('secsBox')]],cfg.secStyle||'');secs.id='secStyle';secs.onchange=()=>{cfg.secStyle=secs.value;save();secLook();spyPv()};row(T('secsStyle'),secs);
   [['pvMapOn','showMap'],['pvTapPlay','tapPlay']].forEach(([field,label])=>{const c=el('input',{type:'checkbox',id:field,checked:cfg[field]!==false});c.onchange=()=>{cfg[field]=c.checked;save();buildPvMap()};row(T(label),c)});
+  const ah=options(AHEAD.map(v=>[v,v?v+' '+T('aheadSec'):T('aheadOff')]),cfg.ahead??1.5);ah.id='aheadSel';ah.onchange=()=>{cfg.ahead=+ah.value;save()};row(T('ahead'),ah);body.append(el('small',{textContent:T('aheadNote')}));
   const sw=el('input',{type:'checkbox',id:'pvSing',checked:!!cfg.sing});sw.onchange=()=>{cfg.sing=sw.checked;save();tick()};row(T('sing'),sw);
   const nm=el('input',{type:'checkbox',id:'pvNoM',checked:!!cfg.bassNoM});nm.onchange=()=>{cfg.bassNoM=nm.checked;save();if(cfg.bass)redrawPv()};row(T('bassNoM'),nm);
   const col=options(Object.entries(SING_C).map(([k,v])=>[k,v[lg?1:0]]),$('pv').dataset.sing);col.id='singColor';col.onchange=()=>{cfg.singC=col.value;save();singColor()};row(T('singC'),col);
