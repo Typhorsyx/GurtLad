@@ -83,6 +83,10 @@ else {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
     });
     createWindow();
+    // installed version only (the portable exe cannot replace itself): downloads a new release, installs it on exit
+    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+      require('electron-updater').autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    }
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -27,7 +27,8 @@
     "@capacitor/android": "^8.3.8",
     "@capacitor/core": "^8.3.8",
     "@capacitor/filesystem": "^8.0.0",
-    "@capacitor/share": "^8.0.0"
+    "@capacitor/share": "^8.0.0",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.3.8",
@@ -79,7 +80,14 @@
     },
     "portable": {
       "artifactName": "Song-Editor-${version}-portable.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Typhorsyx",
+        "repo": "Song-editor"
+      }
+    ]
   },
   "allowScripts": {
     "electron@45.8.1": true

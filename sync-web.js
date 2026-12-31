@@ -39,6 +39,7 @@ html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?/, ''
 if (!html.includes('android-bridge.js')) {
   html = html.replace('<script src="errors.js"></script>', '<script src="errors.js"></script>\n<script src="android-bridge.js"></script>');
 }
+html = html.replace('</body>', '<script src="update.js"></script>\n</body>');
 fs.writeFileSync(path.join(dst, 'index.html'), html); n++;
 
 // style.css: on Android the system bars insets come from Capacitor CSS variables (--safe-area-inset-*),
@@ -51,6 +52,7 @@ fs.writeFileSync(path.join(dst, 'style.css'), css);
 fs.writeFileSync(path.join(dst, 'pwa.js'), "if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();\n"); n++;
 
 fs.copyFileSync(path.join(__dirname, 'android-bridge.js'), path.join(dst, 'android-bridge.js')); n++;
+fs.copyFileSync(path.join(__dirname, 'update.js'), path.join(dst, 'update.js')); n++;
 
 const missing = REQUIRED.filter(f => !fs.existsSync(path.join(dst, f)));
 console.log('Source: ' + src);
