@@ -3,7 +3,8 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('song:'+k))??d}cat
 const D={sBtn:['Find & replace','Пошук і заміна'],copy:['Copy','Копіювати'],clear:['Clear','Стерти'],q:['Find','Знайти'],r:['Replace with','Замінити на'],one:['Replace','Замінити'],all:['All','Всі'],only:['Chords only','Лише акорди'],case:['Match case','Враховувати регістр'],t:['Type or paste your song. Place the cursor and tap a section or chord below.','Пишіть або вставте текст пісні. Поставте курсор і натисніть секцію чи акорд унизу.'],tabS:['Sections','Секції'],tabC:['Chords','Акорди'],hide:['Collapse','Згорнути'],show:['Expand','Розгорнути'],note:['! Note','! Ремарка'],numL:['Section number','Номер секції'],keyL:['Key','Тональність'],mineL:['My chords','Мої акорди'],add:['+ Custom','+ Свій'],del:['Delete…','Видалити…'],done:['Done','Готово'],new:['e.g. Bsus4','Наприклад Bsus4'],save:['Save and insert','Зберегти і вставити'],major:['major','мажор'],minor:['minor','мінор'],main:['Main','Основні'],bass:['Slash chords','З басом'],color:['Color chords','Прикраси'],fail:['Could not save, copy your text','Не вдалося зберегти, скопіюйте текст'],type:['Type a chord','Впишіть акорд'],none:['Nothing found','Нічого не знайдено'],replaced:['Replaced: ','Замінено: '],copied:['Copied','Скопійовано'],manual:['Select the text and copy it manually','Виділіть текст і скопіюйте вручну'],cleared:['Cleared, ↶ restores it','Очищено, ↶ поверне'],again:['Tap again to clear','Натисніть ще раз'],undo:['Undo','Скасувати'],redo:['Redo','Повернути'],prev:['Previous','Назад'],next:['Next','Далі'],close:['Close','Закрити'],key:['Root note','Нота'],mode:['Mode','Лад']};
 let lg=load('lang','en')==='uk'?1:0;
 const T=k=>D[k][lg];
-const store=(k,v)=>{try{localStorage.setItem('song:'+k,JSON.stringify(v))}catch(e){say(T('fail'))}};
+const held=new Set();   /* damaged data that could not be copied aside: never written over */
+const store=(k,v)=>{try{if(!held.has(k)){localStorage.setItem('song:'+k,JSON.stringify(v));return true}}catch(e){}say(T('fail'));return false};
 let timer;function say(m){$('msg').textContent=m;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2500)}
 t.value=load('text','');
 let hist=[{v:t.value,s:0}],pos=0,last=0,cur=0,num='',deleting=false,only=false,cs=false;
@@ -152,7 +153,7 @@ function chords(){
   store('key',[k,m]);
 }
 function names(){const k=$('key').value||0;$('key').innerHTML=KEYS[+$('mode').value].map(spellAcc).map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('key').value=k}
-const sk=load('key',[2,0]);$('mode').value=sk[1];names();$('key').value=sk[0];chords();
+let sk=load('key',[2,0]);if(!Array.isArray(sk)||!(sk[0]>=0&&sk[0]<12)||(sk[1]!==0&&sk[1]!==1))sk=[2,0];$('mode').value=sk[1];names();$('key').value=sk[0];chords();
 $('key').onchange=chords;$('mode').onchange=()=>{names();chords()};
 function renderMine(){$('mine').innerHTML='';mine.forEach(c=>btn($('mine'),deleting?c+' ✕':c,()=>{if(deleting){mine=mine.filter(x=>x!==c);store('mine',mine);renderMine()}else chord(c)},'chip'))}
 renderMine();
@@ -450,7 +451,8 @@ Object.assign(D,{vSong:['Song','Пісня'],vNotes:['Notes','Нотатки'],n
 Object.assign(D,{beatL:['BPM counts','BPM рахує'],hint8:['x/8: main pulse = 1/4., one 6/8 bar = 1/2.','x/8: основна доля = 1/4., такт 6/8 = 1/2.']});
 const NOTES={'1/1':4,'1/2.':3,'1/2':2,'1/4.':1.5,'1/4':1,'1/8.':.75,'1/4T':2/3,'1/8':.5,'1/8T':1/3,'1/16':.25,'1/32':.125,'1/64':1/16,'1/128':1/32};
 const fresh=()=>({title:'',author:'',bpm:'82',sig:'4/4',params:[['Reverb','ms','1/2'],['Delay','ms','1/4'],['Predelay','ms','1/128'],['Rate','Hz','1/4']].map(([name,unit,n])=>({name,unit,vals:[{n,v:''}]}))});
-let S=load('notes',null)||fresh(),links=[];
+let S=load('notes',null),links=[];
+if(!S||!Array.isArray(S.params)||typeof S.title!=='string'||!S.params.every(p=>p&&typeof p.name==='string'&&Array.isArray(p.vals)&&p.vals.every(Boolean)))S=fresh();
 const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 const options=(list,value)=>{const s=el('select',{},...list.map(([v,x])=>el('option',{value:v,textContent:x})));s.value=value;return s};
 function calc(p,x){
@@ -522,7 +524,43 @@ let chartText=()=>t.value;
 let keyNow=()=>[+$('key').value,+$('mode').value];
 let SY={times:[],n:0,off:120,snap:false};
 const newEntry=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),text:'',notes:fresh(),key:keyNow(),updated:Date.now()});
-let lib=load('songs',[]),curId=load('cur',null),armedDel='';
+/* damaged storage: the original string is copied to song:broken_* before anything is written, then the records are repaired */
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const notesOk=n=>isObj(n)&&typeof n.title==='string'&&Array.isArray(n.params)&&n.params.every(p=>isObj(p)&&typeof p.name==='string'&&Array.isArray(p.vals)&&p.vals.every(isObj));
+const keyOk=k=>Array.isArray(k)&&(k[0]>=0&&k[0]<12)&&(k[1]===0||k[1]===1);
+const songOk=e=>isObj(e)&&typeof e.id==='string'&&typeof e.text==='string'&&notesOk(e.notes)&&keyOk(e.key)&&(e.sync==null||isObj(e.sync)&&(e.sync.times===undefined||Array.isArray(e.sync.times)));
+function fixSong(r){
+  if(!isObj(r))return null;
+  const c=cleanSong({...r,text:typeof r.text==='string'?r.text:''});
+  return {...c,id:typeof r.id==='string'&&r.id?r.id:newEntry().id,updated:Number.isFinite(r.updated)?r.updated:0};
+}
+const setOk=s=>isObj(s)&&typeof s.id==='string'&&typeof s.name==='string'&&Array.isArray(s.items)&&s.items.every(isObj);
+const fixSet=s=>isObj(s)?{...s,id:typeof s.id==='string'&&s.id?s.id:newEntry().id,name:typeof s.name==='string'?s.name:'Setlist',items:Array.isArray(s.items)?s.items.filter(isObj):[]}:null;
+function fixList(v,ok,fix){
+  if(!Array.isArray(v))return {list:[],damaged:true};
+  let damaged=false;
+  const list=v.map(x=>{if(ok(x))return x;damaged=true;return fix(x)}).filter(Boolean);
+  return {list,damaged};
+}
+const brokenKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('song:broken_')).sort();
+function keepBroken(k,raw){
+  if(brokenKeys().some(x=>x.startsWith('song:broken_'+k+'_')&&localStorage.getItem(x)===raw))return true;
+  try{localStorage.setItem('song:broken_'+k+'_'+Date.now(),raw);return true}catch(e){return false}
+}
+let damagedData=false;
+function loadList(k,ok,fix){
+  const raw=localStorage.getItem('song:'+k);if(raw===null)return [];
+  let v;try{v=JSON.parse(raw)}catch(e){}
+  const r=fixList(v,ok,fix);
+  if(r.damaged){
+    damagedData=true;if(!keepBroken(k,raw))held.add(k);
+    /* what is missing here was not deleted by the user: the next sync must not delete it from the cloud */
+    if(k==='songs')store('cloudIds',[]);else store('setsMeta',{updated:0,sig:JSON.stringify(r.list)});
+  }
+  return r.list;
+}
+let lib=loadList('songs',songOk,fixSong),curId=load('cur',null),armedDel='';
+lib.forEach(e=>{if(!Number.isFinite(e.updated))e.updated=0});
 function snap(){
   const e=lib.find(x=>x.id===curId),data={text:t.value,notes:S,key:keyNow(),sync:SY};
   if(JSON.stringify(data)!==JSON.stringify({text:e.text,notes:e.notes,key:e.key,sync:e.sync}))Object.assign(e,copy(data),{updated:Date.now()});
@@ -1343,7 +1381,7 @@ renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
 Object.assign(D,{sets:['Setlists','Списки'],newSet:['Setlist name, e.g. Sunday','Назва списку, напр. Неділя'],addSong:['+ Add a song…','+ Додати пісню…'],startSet:['▶ Start','▶ Почати'],delSet:['Delete setlist','Видалити список'],emptySet:['Add songs first','Спочатку додайте пісні'],setsIn:['Setlists imported: ','Імпортовано списків: ']});
-let sets=load('sets',[]),playing=null,lastSet=null;   /* lastSet: the list opened most recently */
+let sets=loadList('sets',setOk,fixSet),playing=null,lastSet=null;   /* lastSet: the list opened most recently */
 const saveSets=()=>store('sets',sets),newId=()=>newEntry().id,songOf=id=>lib.find(e=>e.id===id),current=()=>playing.set.items[playing.i];
 async function saveFile(filename,data){
   try{
@@ -1406,8 +1444,8 @@ const setsBtn=el('button',{onclick:showSets});$('ioRow').prepend(setsBtn);
 $('libBtn').addEventListener('click',()=>{setsBtn.textContent=T('sets')});
 const baseImport=importSongs;
 importSongs=function(source){
-  baseImport(source);let d;try{d=JSON.parse(source.trim())}catch(e){return}
-  if(d.app!=='song-editor'||!Array.isArray(d.sets))return;let added=0;
+  if(!baseImport(source))return false;let d;try{d=JSON.parse(source.trim())}catch(e){return false}
+  if(d.app!=='song-editor'||!Array.isArray(d.sets))return true;let added=0;const before=[...sets];
   for(const s of d.sets){
     const items=(s.items||[]).map(item=>{
       const src=cleanSong((d.songs||[]).find(x=>x.id===item.song));if(!src)return null;
@@ -1417,7 +1455,8 @@ importSongs=function(source){
     const copyOf={name:String(s.name||'Setlist').slice(0,80),items};
     if(items.length&&!sets.some(x=>x.name===copyOf.name&&JSON.stringify(x.items)===JSON.stringify(items))){sets.push({id:newId(),...copyOf});added++}
   }
-  saveSets();if(added)say(T('setsIn')+added);
+  if(!saveSets()){sets=before;return false}
+  if(added)say(T('setsIn')+added);return true;
 };
 const baseSet=renderSet;
 renderSet=function(){baseSet();$('setBody').append(el('h3',{textContent:'Song Editor · v'+VERSION}))};
@@ -1547,14 +1586,18 @@ function importSongs(source){
   if(!list.length)return say(T('badData'));
   snap();const print=e=>{const c=cleanSong(e);return JSON.stringify([c.text,c.notes,c.key])},have=new Set(lib.map(print)),names=new Set(lib.map(nameOf));
   const old=lib.find(e=>e.id===curId),blank=isBlank(old);let added=0,first=null;
+  const next=[...lib];
   for(const song of list){
     const p=print(song);if(have.has(p))continue;have.add(p);
     const e={...newEntry(),...song};
     if(e.notes.title&&names.has(e.notes.title)){let i=2;while(names.has(e.notes.title+' ('+i+')'))i++;e.notes.title+=' ('+i+')'}
-    names.add(nameOf(e));lib.push(e);first=first||e;added++;
+    names.add(nameOf(e));next.push(e);first=first||e;added++;
   }
-  if(blank&&first){lib=lib.filter(e=>e!==old);openSong(first)}
-  store('songs',lib);io();renderList();say(T('imported')+added+(list.length>added?T('skipped')+(list.length-added):''));
+  const saved=blank&&first?next.filter(e=>e!==old):next;
+  if(!store('songs',saved))return false;   /* nothing was added: the source (file, friend's invitation) stays */
+  lib=saved;if(blank&&first)openSong(first);
+  io();renderList();say(T('imported')+added+(list.length>added?T('skipped')+(list.length-added):''));
+  return true;
 }
 function showImport(){
   io('im');const file=el('input',{type:'file',accept:'.json,.txt,application/json,text/plain',hidden:true}),area=el('textarea',{placeholder:T('pasteHere')});

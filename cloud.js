@@ -279,11 +279,13 @@ function switchLibrary(){
   if(prev){
     capture();
     try{localStorage.setItem('song:stash_'+prev,JSON.stringify({lib,sets,cloudIds:[...cloudIds]}))}catch(e){say(T('pfNoRoom'));return false}
-    const s=load('stash_'+me.uid,null);
-    lib=s?.lib?.length?s.lib:[newEntry()];sets=s?.sets||[];playing=null;lastSet=null;lastSig='';
+    const raw=localStorage.getItem('song:stash_'+me.uid);let s=null;try{s=JSON.parse(raw)}catch(e){}
+    const songs=fixList(s?.lib??[],songOk,fixSong),lists=fixList(s?.sets??[],setOk,fixSet),damaged=raw!==null&&(!isObj(s)||songs.damaged||lists.damaged);
+    if(damaged&&!keepBroken('stash_'+me.uid,raw)){say(T('pfNoRoom'));return false}
+    lib=songs.list.length?songs.list:[newEntry()];sets=lists.list;playing=null;lastSet=null;lastSig='';
     store('songs',lib);saveSets();setsMeta={updated:0,sig:JSON.stringify(sets)};store('setsMeta',setsMeta);pushedSets=-1;
     openSong(sorted()[0]);
-    cloudIds=new Set(s?.cloudIds||[]);
+    cloudIds=new Set(!damaged&&Array.isArray(s?.cloudIds)?s.cloudIds:[]);
   }else cloudIds=new Set();
   store('cloudIds',[...cloudIds]);store('cloudOwner',me.uid);return true;
 }
@@ -359,10 +361,12 @@ async function sendTo(f,chosen){
 async function accept(s){
   try{
     const d=JSON.parse(String(s.payload));if(d.app!=='song-editor'||!Array.isArray(d.songs))throw 0;
-    importSongs(s.payload);
+  }catch(e){return say(T('badData'))}
+  if(!importSongs(s.payload))return;   /* not saved: the invitation stays in the cloud, it can be accepted again */
+  try{
     const {fs,db}=F;await fs.deleteDoc(fs.doc(db,'shares',s.id));
     io('friends');drawFriends();
-  }catch(e){say(T('badData'))}
+  }catch(e){say(T('fbErr')+(e.code||e.message))}
 }
 async function decline(s){
   try{const {fs,db}=F;await fs.deleteDoc(fs.doc(db,'shares',s.id))}catch(e){say(T('fbErr')+(e.code||e.message))}

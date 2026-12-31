@@ -180,6 +180,24 @@ const finish = (...rs) => rs.forEach(r => r.a.close());
     finish(r);
   }
 
+  // a friend's songs: the invitation is deleted only after the songs are saved
+  {
+    const payload = JSON.stringify({ app: 'song-editor', v: 1, songs: [{ text: '[C] gift', notes: { title: 'Gift', params: [] }, key: [0, 0] }] });
+    const invite = (id, p) => sdk => sdk.data.set('shares/' + id, { from: 'u2', fromName: 'Bob', to: 'u1', title: 'Gift', count: 1, payload: p, createdAt: ts(1), expireAt: ts(Date.now() + 10 * DAY) });
+    const accept = async r => { const d = r.a.w.document; d.getElementById('libBtn').click(); [...d.querySelectorAll('#ioRow button')].find(b => b.textContent.startsWith('Friends')).click(); await sleep(40); d.querySelector('.fbAccept').click(); await sleep(60); };
+    const r = await boot({ seed: invite('full', payload) }), P = r.a.w.Storage.prototype, set = P.setItem;
+    P.setItem = function (k, v) { if (k === 'song:songs') throw new Error('quota'); return set.call(this, k, v); };
+    await accept(r);
+    ok(r.sdk.data.has('shares/full') && !lib(r.a).some(e => e.text === '[C] gift'), 'accept: storage is full → the invitation stays');
+    P.setItem = set; await accept(r);
+    ok(!r.sdk.data.has('shares/full') && lib(r.a).some(e => e.text === '[C] gift'), 'accept: saved → the invitation is deleted');
+    finish(r);
+    const q = await boot({ seed: invite('junk', JSON.stringify({ app: 'song-editor', v: 1, songs: [{}, null] })) });
+    await accept(q);
+    ok(q.sdk.data.has('shares/junk'), 'accept: every song rejected → the invitation stays');
+    finish(q);
+  }
+
   // avatar and role are saved, published for friends, and the bass role turns the bass view on
   {
     const r = await boot(), d = r.a.w.document;

@@ -13,6 +13,33 @@ const J = JSON.stringify;
   a.close();
 }
 
+// ---------- damaged storage: nothing is lost, the app starts ----------
+{
+  const broken = a => Object.keys(a.w.localStorage).filter(k => k.startsWith('song:broken_')).map(k => a.w.localStorage.getItem(k));
+  const bad = '[{"id":"x","text":"[C] half of a lib';
+  const a = loadApp({ storage: { 'song:songs': bad, 'song:cloudIds': '["x"]' } });
+  ok(!a.problems.length && a.run('lib.length') === 1, 'storage: unreadable library, the app starts', a.problems);
+  eq(broken(a), [bad], 'storage: the unreadable string is kept aside');
+  eq(a.w.localStorage.getItem('song:cloudIds'), '[]', 'storage: lost songs are not treated as deleted by the user');
+  a.close();
+  const partial = J([{ id: 'a', text: '[C] no notes' }, null, { id: 'b', notes: { title: 'No text' } }]);
+  const b = loadApp({ storage: { 'song:songs': partial, 'song:cur': '"a"', 'song:sets': '[{"id":"s"},null]', 'song:notes': '{"title":"n"}', 'song:key': '5' } });
+  ok(!b.problems.length, 'storage: records with missing fields do not crash the start', b.problems);
+  eq(b.run('lib.map(e=>e.id)'), ['a', 'b'], 'storage: records are repaired, ids are kept');
+  eq(b.run('[sets.length,sets[0].items.length]'), [1, 0], 'storage: setlists are repaired');
+  ok(broken(b).includes(partial), 'storage: the original records are kept aside');
+  b.close();
+  const full = loadApp({ storage: { 'song:songs': bad }, before: w => {
+    const set = w.Storage.prototype.setItem;
+    w.Storage.prototype.setItem = function (k, v) { if (k.startsWith('song:broken_')) throw new Error('quota'); return set.call(this, k, v); };
+  } });
+  eq(full.w.localStorage.getItem('song:songs'), bad, 'storage: if the copy cannot be made, the original is not written over');
+  full.close();
+  const good = loadApp({ storage: { 'song:songs': J([{ id: 'g', text: 'ok', notes: { title: '', params: [] }, key: [0, 0], updated: 5 }]), 'song:cur': '"g"' } });
+  eq(broken(good), [], 'storage: healthy data makes no copies');
+  good.close();
+}
+
 // ---------- copying chords from another section ----------
 {
   const a = loadApp(), song = '[Verse 1]\n[C]Ти мій [G]спаситель\n[Am]Славлю [F]тебе\n\n[Verse 2]\nТи моя фортеця\nВірю в тебе';

@@ -1,6 +1,9 @@
 /* ===== Резервні копії пісень: автоматичні знімки, відновлення, захист від втрати ===== */
 Object.assign(D,{
   bkBtn:['Backups','Резервні копії'],
+  bkBroken:['Save damaged data…','Зберегти пошкоджені дані…'],
+  bkBrokenNote:['Some stored data was damaged. The original is kept on this device.','Частину збережених даних було пошкоджено. Оригінал збережено на цьому пристрої.'],
+  bkFixed:['Damaged data was repaired. The original is in Songs → Backups.','Пошкоджені дані виправлено. Оригінал: Пісні → Резервні копії.'],
   bkNote:['Copies are made automatically and stored on this device only. Also save a file from time to time: copies disappear if app data is cleared or the app is removed.','Копії створюються автоматично і зберігаються лише на цьому пристрої. Час від часу зберігайте ще й файл: копії зникнуть, якщо очистити дані застосунку або видалити його.'],
   bkNow:['Back up now','Зробити копію зараз'],bkExport:['Save to file…','Зберегти у файл…'],
   bkNone:['No copies yet','Копій ще немає'],bkN:['songs: ','пісень: '],
@@ -90,7 +93,8 @@ function bkReplace(rec){
 
 /* автоматичні копії: через 4 с після запуску, кожні 2 хв (не частіше за раз на 10 хв), при згортанні й закритті */
 const bkAuto=()=>{bkSave('auto')};
-setTimeout(bkAuto,4000);setInterval(()=>{if(!document.hidden)bkAuto()},120000);
+setTimeout(bkAuto,4000);
+if(typeof damagedData!=='undefined'&&damagedData)setTimeout(()=>say(T('bkFixed')),300);setInterval(()=>{if(!document.hidden)bkAuto()},120000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)bkAuto()});window.addEventListener('pagehide',bkAuto);
 
 /* копія перед небезпечними діями */
@@ -129,6 +133,7 @@ function showBackups(){
     el('div',{className:'row'},ioButton('bkNow',async()=>{
       const r=await bkSave('manual');say(T(r==='ok'?'bkSaved':r==='error'?'bkUnavail':'bkSame'));draw();
     },'on'),ioButton('bkExport',showExport)),body,el('small',{textContent:T('bkAudio')}));
+  if(brokenKeys().length)box.append(el('small',{textContent:T('bkBrokenNote')}),el('div',{className:'row'},ioButton('bkBroken',()=>saveFile('song-editor-damaged-data.json',JSON.stringify(Object.fromEntries(brokenKeys().map(k=>[k,localStorage.getItem(k)])))))));
   bkInfo().then(t=>{info.textContent=t});
   if(JSON.stringify(lib).length>1.5e6)big.textContent=T('bkBig');
   draw();
