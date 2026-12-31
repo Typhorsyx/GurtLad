@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "295716848259",
+    "project_id": "song-editor-d40e8",
+    "storage_bucket": "song-editor-d40e8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295716848259:android:d3f3e6976dcabd31fe11b6",
+        "android_client_info": {
+          "package_name": "com.typhorsyx.songeditor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "295716848259-bfodvk8fme3dapi29p6tef3bav2afmsh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.typhorsyx.songeditor",
+            "certificate_hash": "52e1cea84a0d28675d5f8f1b8f7ad02480f93d4a"
+          }
+        },
+        {
+          "client_id": "295716848259-inq494pb518990ilff7iskum7fg5gnrd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnpLptumBUPn6sLaU-etx79Ob_qiuz1hA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "295716848259-inq494pb518990ilff7iskum7fg5gnrd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

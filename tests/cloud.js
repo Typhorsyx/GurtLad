@@ -233,6 +233,23 @@ const finish = (...rs) => rs.forEach(r => r.a.close());
     ok(batch.some(([p]) => p === 'users/u1/meta/shareRate'), 'send: the "last sent" marker is written in the same batch (rate limit)');
     finish(r);
   }
+  // 7. Android app: sign-in goes through the native account picker, not a popup
+  {
+    const calls = [];
+    const clock = { server: () => Date.now() }, sdk = makeSdk(clock);
+    sdk.auth.initializeAuth = () => ({}); sdk.auth.signInWithPopup = async () => { calls.push('popup'); };
+    sdk.auth.GoogleAuthProvider.credential = t => 'cred:' + t;
+    sdk.auth.signInWithCredential = async (A, c) => { calls.push(c); };
+    const a = loadApp({ scripts: ['translate.js', 'app.js', 'cloud.js'], before: w => {
+      w.cloudSdk = sdk;
+      w.Capacitor = { isNativePlatform: () => true, Plugins: {
+        FirebaseAuthentication: { signInWithGoogle: async () => ({ credential: { idToken: 'tok' } }), signOut: async () => {} },
+        CapacitorHttp: { request: async () => ({ headers: { Date: new Date().toUTCString() } }) } } };
+    } });
+    await a.run('cloudTest.loadFb()'); await a.run('cloudTest.signIn()');
+    ok(calls.join() === 'cred:tok', 'android: native Google token is passed to Firebase, no popup', calls);
+    a.close();
+  }
   console.log(bad ? '\n' + bad + ' of ' + n + ' cloud check(s) FAILED' : '\nAll ' + n + ' cloud checks passed');
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

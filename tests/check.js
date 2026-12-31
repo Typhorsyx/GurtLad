@@ -15,10 +15,15 @@ for (const f of js) {
 
 // 2. www
 const html = rd('www/index.html');
-ok(!/cloud\.js/.test(html), 'www/index.html: no cloud.js (Google sign-in is off)');
+ok(/cloud\.js/.test(html), 'www/index.html: cloud.js loaded');
 ok(html.indexOf('android-bridge.js') > -1 && html.indexOf('android-bridge.js') < html.indexOf('app.js'), 'www/index.html: android-bridge.js loaded before app.js');
 for (const f of ['style.css', 'errors.js', 'app.js', 'translate.js', 'backup.js', 'icon-192.png', 'icon-512.png']) ok(fs.existsSync(path.join(root, 'www', f)), 'www/' + f);
-ok(!fs.existsSync(path.join(root, 'www', 'sw.js')) && !fs.existsSync(path.join(root, 'www', 'cloud.js')), 'www: no sw.js and no cloud.js');
+ok(!fs.existsSync(path.join(root, 'www', 'sw.js')) && ['cloud.js', 'firebase-sdk.js'].every(f => fs.existsSync(path.join(root, 'www', f))), 'www: no sw.js, cloud.js and firebase-sdk.js present');
+{
+  const g = JSON.parse(rd('android/app/google-services.json')).client.find(c => c.client_info.android_client_info.package_name === 'com.typhorsyx.songeditor');
+  ok(g && [1, 3].every(t => g.oauth_client.some(o => o.client_type === t)), 'google-services.json: Android (SHA-1) and web OAuth clients');
+  ok(/rgcfaIncludeGoogle = true/.test(rd('android/variables.gradle')), 'variables.gradle: Google sign-in libraries included');
+}
 for (const m of html.matchAll(/<script src="([^"]+)"/g)) ok(fs.existsSync(path.join(root, 'www', m[1])), 'script exists: ' + m[1]);
 ok(/var\(--safe-area-inset-top/.test(rd('www/style.css')), 'style.css: safe-area insets via Capacitor variables');
 
@@ -45,7 +50,7 @@ const same = (a, b) => {
 };
 const staleApp = WEB.filter(f => !same(f, 'app/' + f));
 ok(!staleApp.length, 'app/ (exe) matches the root web files' + (staleApp.length ? ' | OUT OF DATE: ' + staleApp.join(', ') + ' -> run: npm run sync:all' : ''));
-const staleWww = ['errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js'].filter(f => !same(f, 'www/' + f));
+const staleWww = ['errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'cloud.js', 'firebase-sdk.js'].filter(f => !same(f, 'www/' + f));
 ok(!staleWww.length, 'www/ (apk) matches the root web files' + (staleWww.length ? ' | OUT OF DATE: ' + staleWww.join(', ') + ' -> run: npm run sync:all' : ''));
 {
   const ai = rd('app/index.html'), ap = path.join(root, 'app');

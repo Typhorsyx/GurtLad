@@ -9,11 +9,10 @@ if (!fs.existsSync(path.join(src, 'index.html'))) {
   process.exit(1);
 }
 
-// cloud.js (Google sign-in / Firebase) is left out: sign-in does not work in the Android WebView yet.
 // sw.js is left out: the files are already inside the APK, so the service worker is not needed.
-const COPY = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'manifest.webmanifest',
+const COPY = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js', 'cloud.js', 'firebase-sdk.js', 'manifest.webmanifest',
               'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
-const REQUIRED = ['fonts/fonts.css', 'index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js'];
+const REQUIRED = ['fonts/fonts.css', 'index.html', 'style.css', 'errors.js', 'app.js', 'translate.js', 'pwa.js', 'android-bridge.js', 'cloud.js', 'firebase-sdk.js'];
 
 const dst = path.join(__dirname, 'www');
 fs.rmSync(dst, { recursive: true, force: true });
@@ -31,9 +30,8 @@ fs.mkdirSync(path.join(dst, 'fonts'), { recursive: true });
 if (fs.existsSync(path.join(src, 'fonts'))) for (const f of fs.readdirSync(path.join(src, 'fonts'))) { fs.copyFileSync(path.join(src, 'fonts', f), path.join(dst, 'fonts', f)); n++; }
 else console.warn('Not found in source: fonts/');
 
-// index.html: drop cloud.js, add the Android bridge (saving files through the system Share sheet)
+// index.html: add the Android bridge (saving files through the system Share sheet)
 let html = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
-html = html.replace(/[ \t]*<script src="cloud\.js"><\/script>\r?\n?/g, '');
 // the CSP <meta> is for the browser/PWA and Electron; inside the Android WebView Capacitor may inject its bridge as an inline script, which this CSP would block
 html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\r?\n?/, '');
 if (!html.includes('android-bridge.js')) {

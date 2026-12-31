@@ -1,4 +1,6 @@
 ext {
+    // @capacitor-firebase/authentication: include the Google sign-in libraries
+    rgcfaIncludeGoogle = true
     minSdkVersion = 24
     compileSdkVersion = 36
     targetSdkVersion = 36

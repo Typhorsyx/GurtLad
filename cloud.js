@@ -65,6 +65,10 @@ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode=()=>{const b=new Uint8Array(8);crypto.getRandomValues(b);return [...b].map(x=>ALPHA[x%32]).join('')};
 const pretty=c=>c.slice(0,4)+'-'+c.slice(4);
 const online=()=>navigator.onLine!==false;
+/* Android app: Google blocks its sign-in page inside a WebView, so the native account picker is used (Capacitor plugin) */
+const native=()=>!!window.Capacitor?.isNativePlatform?.();
+const nativeAuth=()=>window.Capacitor.Plugins.FirebaseAuthentication;
+const WEB_APP='https://typhorsyx.github.io/Song-editor/';
 let teams=[],incoming=[],outgoing=[],offFr=[];const people=new Map();
 let F=null,me=null,profile=null,unsub=null,inbox=[],friends=[],fbError=null,authReady=false;
 /* The device clock may be wrong. Server time comes from the Date header of a same-origin request (a 404 that is never cached by sw.js).
@@ -76,7 +80,11 @@ async function syncClock(){
   if(!online())return;
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000);
   try{
-    const t0=Date.now(),r=await fetch('clock-probe?'+t0,{method:'HEAD',cache:'no-store',signal:ac.signal}),t1=Date.now(),d=Date.parse(r.headers.get('Date')||'');
+    // inside the APK the local server is the device itself: ask the web app's host through the native HTTP client (no CORS)
+    const t0=Date.now(),date=native()
+      ?await window.Capacitor.Plugins.CapacitorHttp.request({method:'HEAD',url:WEB_APP+'clock-probe?'+t0,connectTimeout:4000,readTimeout:4000}).then(r=>r.headers.Date||r.headers.date)
+      :await fetch('clock-probe?'+t0,{method:'HEAD',cache:'no-store',signal:ac.signal}).then(r=>r.headers.get('Date'));
+    const t1=Date.now(),d=Date.parse(date||'');
     if(Number.isFinite(d))skew=d-Math.round((t0+t1)/2);
   }catch(e){}finally{clearTimeout(to)}
 }
@@ -93,9 +101,10 @@ async function loadFb(){
   if(F)return F;
   const {app,auth,fs}=await (window.cloudSdk||import('./firebase-sdk.js'));   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic; window.cloudSdk is only set by tests/cloud.js
   const a=app.initializeApp(CONFIG);
-  F={auth,fs,A:auth.getAuth(a),db:fs.getFirestore(a)};
+  // getAuth() also prepares popup/redirect sign-in, which does not work in the WebView
+  F={auth,fs,A:native()?auth.initializeAuth(a,{persistence:auth.indexedDBLocalPersistence}):auth.getAuth(a),db:fs.getFirestore(a)};
   clockReady=syncClock();
-  auth.getRedirectResult(F.A).catch(()=>{});
+  if(!native())auth.getRedirectResult(F.A).catch(()=>{});
   auth.onAuthStateChanged(F.A,onUser);
   return F;
 }
@@ -199,7 +208,7 @@ function drawFriends(){
   if(!profile)return note('…');
   box.append(el('div',{className:'opt'},ava(profile),el('b',{id:'pfShow',textContent:profile.name}),el('small',{textContent:about(profile)})),
     mk(T(profile.nick?'pfEdit':'pfPick'),showProfile,profile.nick?'':'on','pfEdit'),
-    el('div',{className:'row'},profile.nick?mk(T('frLink'),copyLink,'','frLink'):'',mk(T('fbSignOut'),()=>F.auth.signOut(F.A),'danger','fbSignOut')));
+    el('div',{className:'row'},profile.nick?mk(T('frLink'),copyLink,'','frLink'):'',mk(T('fbSignOut'),signOut,'danger','fbSignOut')));
   box.append(el('div',{className:'row'},el('small',{id:'fbSyncInfo',textContent:syncText()}),mk(T('fbSyncNow'),()=>{capture();reconcile()},'','fbSyncNow')));
   if(clockOff())note(T('fbClock').replace('%m',Math.round(Math.abs(skew)/60000)));
   box.append(el('h3',{textContent:T('fbInbox')}));
@@ -277,15 +286,26 @@ function switchLibrary(){
 }
 async function signIn(){
   try{
-    const {auth,A}=F,p=new auth.GoogleAuthProvider();
+    const {auth,A}=F;
+    if(native()){
+      const r=await nativeAuth().signInWithGoogle({skipNativeAuth:true});
+      await auth.signInWithCredential(A,auth.GoogleAuthProvider.credential(r.credential?.idToken));
+      return;
+    }
+    const p=new auth.GoogleAuthProvider();
     try{await auth.signInWithPopup(A,p)}
     catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return auth.signInWithRedirect(A,p);throw e}
-  }catch(e){if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))say(T('fbErr')+(e.code||e.message))}
+  }catch(e){if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code)&&!/cancell?ed/i.test(e.message||''))say(T('fbErr')+(e.code||e.message))}
+}
+async function signOut(){
+  // also forget the account on the phone, so the next sign-in offers the choice again
+  if(native())await nativeAuth().signOut().catch(()=>{});
+  await F.auth.signOut(F.A);
 }
 const dropRequest=(from,to)=>F.fs.deleteDoc(F.fs.doc(F.db,'friendRequests',from+'_'+to));
 async function act(fn){try{await fn()}catch(e){say(T('fbErr')+(e.code||e.message))}}
 async function copyLink(){
-  const url=location.origin+location.pathname+'?add='+profile.nick;
+  const url=(native()?WEB_APP:location.origin+location.pathname)+'?add='+profile.nick;
   try{await navigator.clipboard.writeText(url);say(T('copied'))}catch(e){say(url)}
 }
 async function addFriend(raw){
@@ -704,7 +724,7 @@ function getSet(json){
 /* invite link ?add=nick: open the friends screen with the nickname filled in */
 const invited=new URLSearchParams(location.search).get('add');
 if(invited&&/^[a-z0-9_]{3,20}$/.test(invited)){store('addNick',invited);history.replaceState(null,'',location.pathname);setTimeout(()=>{$('libBtn').click();showFriends()},300)}
-if(window.cloudSdk)window.cloudTest={loadFb,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
+if(window.cloudSdk)window.cloudTest={loadFb,signIn,onUser,reconcile,sendTo,cloudIds:()=>[...cloudIds]};   /* test hook (tests/cloud.js) */
 /* if the user was signed in, wake Firebase quietly so the “new songs” dot can appear */
 if(load('signed',false)&&online())setTimeout(()=>loadFb().catch(()=>{}),1500);
 })();

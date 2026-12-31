@@ -24,6 +24,7 @@
     "build:sdk": "node scripts/build-sdk.js"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^8.7.0",
     "@capacitor/android": "^8.3.8",
     "@capacitor/core": "^8.3.8",
     "@capacitor/filesystem": "^8.0.0",
@@ -35,7 +36,7 @@
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.24.0",
-    "firebase": "10.14.1",
+    "firebase": "12.19.0",
     "jsdom": "^31.3.0"
   },
   "build": {

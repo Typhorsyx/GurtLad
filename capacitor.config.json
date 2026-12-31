@@ -2,6 +2,9 @@
   "appId": "com.typhorsyx.songeditor",
   "appName": "Song Editor",
   "webDir": "www",
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] }
+  },
   "backgroundColor": "#f6f7f9",
   "android": {
     "allowMixedContent": false
