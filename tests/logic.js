@@ -22,6 +22,16 @@ const J = JSON.stringify;
   a.close();
 }
 
+// ---------- chords above the words ----------
+{
+  const a = loadApp(), conv = s => a.run(`format(fromChart(${J(s)}))`);
+  eq(conv('Куплет 1:\nC       G\nТи мій  спаситель\nAm     F\nСлавлю тебе'), '[Verse 1]\n[C]Ти мій [G]спаситель\n[Am]Славлю [F]тебе', 'chart: chords land in their columns');
+  eq(conv('Intro: C G Am F\n\nChorus\nАm  F\nA new day'), '[Intro]\n[C] [G] [Am] [F]\n\n[Chorus]\n[Am]A ne[F]w day', 'chart: chord-only lines and Cyrillic lookalikes');
+  const plain = '[Verse 1]\n[C]Ти мій\nА я співаю\nA new day';
+  eq(a.run(`fromChart(${J(plain)})`), plain, 'chart: ordinary lyrics stay as they are');
+  a.close();
+}
+
 // ---------- transposition (text of the song) ----------
 {
   const a = loadApp(), set = (txt, key = 0, mode = 0) => a.run(`$('mode').value=${mode};names();$('key').value=${key};chords();t.value=${J(txt)};t.setSelectionRange(0,0)`);

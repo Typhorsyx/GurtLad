@@ -250,7 +250,7 @@ function format(src){
   }
   return out.join('\n');
 }
-$('fmt').onclick=()=>{const v=format(t.value);if(v===t.value)return say(T('fmtSame'));const p=Math.min(t.selectionStart,v.length);t.value=v;t.setSelectionRange(p,p);record();say(T('fmtOk'))};
+$('fmt').onclick=()=>{const v=format(fromChart(t.value));if(v===t.value)return say(T('fmtSame'));const p=Math.min(t.selectionStart,v.length);t.value=v;t.setSelectionRange(p,p);record();say(T('fmtOk'))};
 Object.assign(D,{withText:['With section text','З текстом секції'],which:['which one?','який варіант?'],latest:['Latest','Останній'],earlier:['Earlier','Раніший'],titleOnly:['Title only','Лише назва'],cancel:['Cancel','Скасувати']});
 /* тексти вже написаних секцій з такою самою назвою й номером, остання перша */
 function variants(key){
@@ -343,6 +343,50 @@ function likePick(){
 }
 $('likeBtn').onclick=likePick;
 const likeText=()=>{$('likeBtn').textContent=T('like')};$('lang').addEventListener('change',likeText);likeText();
+/* вставка «акорди над словами» з сайтів: перетворюємо на слова з [C] */
+D.chart=['Chords moved into the lyrics, ↶ shows the original','Акорди перенесено в слова, ↶ покаже оригінал'];
+const LOOKALIKE={'А':'A','В':'B','С':'C','Е':'E','м':'m'};
+const PARTS={куплет:'Verse',припев:'Chorus','приспів':'Chorus','бридж':'Bridge','брідж':'Bridge','вступ':'Intro','вступление':'Intro','проигрыш':'Interlude','програш':'Interlude','кода':'Outro'};
+function chartChords(line){
+  const tok=[...line.matchAll(/\S+/g)].filter(m=>!/^(\||\/|-|–|[x×х]\d+|\d+[x×х]|\(|\))+$/i.test(m[0]));
+  if(!tok.length||(tok.length===1&&/^[АВСЕ]$/.test(tok[0][0])))return null;
+  const out=tok.map(m=>({col:m.index,name:m[0].replace(/^[|(]+|[|]+$/g,'').replace(/[АВСЕм]/g,c=>LOOKALIKE[c])}));
+  return out.every(c=>CHORD.test(c.name))?out:null;
+}
+function chartHead(line){
+  const m=line.trim().match(/^\[?\s*(\p{L}+(?:[- ]chorus)?)\s*(\d*)\s*\]?\s*(?::\s*(.*))?$/iu);if(!m)return null;
+  const h=header((PARTS[m[1].toLowerCase()]||m[1])+(m[2]?' '+m[2]:''));
+  return h&&/^\d*$/.test(h.rest)?{head:h.text,rest:m[3]||''}:null;
+}
+function mergeChords(chords,words){
+  let out='',last=0;
+  chords.forEach(c=>{const p=Math.max(last,Math.min(c.col,words.length));out+=words.slice(last,p)+(p===words.length&&p?' ':'')+'['+c.name+']';last=p});
+  return out+words.slice(last);
+}
+function fromChart(src){
+  const lines=src.replace(/\r/g,'').split('\n').map(l=>l.replace(/\t/g,'    ').replace(/\u00a0/g,' ').trimEnd()),out=[];
+  const alone=c=>c.map(x=>'['+x.name+']').join(' ');
+  let found=false;
+  for(let i=0;i<lines.length;i++){
+    const h=chartHead(lines[i]);
+    if(h){out.push(h.head);const c=chartChords(h.rest);if(c){out.push(alone(c));found=true}else if(h.rest)out.push(h.rest);continue}
+    const c=chartChords(lines[i]);
+    if(!c){out.push(lines[i]);continue}
+    found=true;
+    const next=lines[i+1];
+    if(next&&next.trim()&&next.trim()[0]!=='!'&&next.trim()[0]!=='['&&!chartHead(next)&&!chartChords(next)){out.push(mergeChords(c,next));i++}
+    else out.push(alone(c));
+  }
+  return found?out.join('\n'):src;
+}
+t.addEventListener('paste',e=>{
+  const raw=(e.clipboardData&&e.clipboardData.getData('text/plain')||'').replace(/\r/g,''),next=fromChart(raw);
+  if(next===raw)return;
+  e.preventDefault();
+  const a=t.selectionStart,b=t.selectionEnd;
+  put(raw,a,b);                       /* спершу оригінал, щоб ↶ міг його повернути */
+  put(format(next),a,a+raw.length);say(T('chart'));
+});
 Object.assign(D,{undo:['Undo','Назад'],redo:['Redo','Вперед'],sBtn:['Search','Пошук'],fmt:['Format','Формат'],copy:['Copy','Копія'],settings:['Settings','Налаштування'],oLang:['Language','Мова'],oTheme:['Theme','Тема'],oSize:['Text size','Розмір тексту'],gTool:['Top buttons','Верхні кнопки'],gEditor:['Editor','Редактор'],gPanel:['Bottom panel','Нижня панель'],gSecs:['Section buttons','Кнопки секцій'],oUndo:['Undo and redo','Назад і вперед'],oLabels:['Button captions','Підписи кнопок'],oMap:['Song structure','Структура пісні'],oAuto:['Auto-format after insert','Автоформат після вставки'],oNote:['! Note button','Кнопка «! Ремарка»']});
 const cfg=Object.assign({undo:true,sBtn:true,fmt:true,clear:true,labels:true,map:true,auto:true,withText:load('withText',true),nums:true,note:true,slash:true,color:true,mine:true,used:true,pvBtn:true,shift:false,theme:'auto',fs:15,hidden:[]},load('cfg',{}));
 const baseTheme=document.documentElement.getAttribute('data-theme');
