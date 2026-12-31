@@ -1,7 +1,7 @@
 {
   "name": "song-editor",
   "productName": "Song Editor",
-  "version": "2.8.2",
+  "version": "2.8.3",
   "description": "Song Editor: song editor for Windows (Electron) and Android (Capacitor)",
   "main": "main.js",
   "private": true,
