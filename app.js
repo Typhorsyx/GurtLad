@@ -1225,7 +1225,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.5.3';
+const VERSION='2.6.0';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};
