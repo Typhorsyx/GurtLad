@@ -1,4 +1,4 @@
-// Song Editor: Electron wrapper. The web app lives in ./app and is served from a stable origin app://song
+// Gurt & Lad: Electron wrapper. The web app lives in ./app and is served from a stable origin app://song
 const { app, BrowserWindow, protocol, net, shell, Menu, session, dialog, ipcMain } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -78,8 +78,8 @@ function googleSignIn() {
         } catch (e) { result = { error: 'network' }; }
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
-      res.end('<!doctype html><meta charset="utf-8"><title>Song Editor</title><body style="font:20px system-ui;text-align:center;margin-top:20vh">' +
-        (result.idToken ? 'Готово. Поверніться в Song Editor.' : 'Вхід не вдався. Поверніться в Song Editor і спробуйте ще раз.'));
+      res.end('<!doctype html><meta charset="utf-8"><title>Gurt &amp; Lad</title><body style="font:20px system-ui;text-align:center;margin-top:20vh">' +
+        (result.idToken ? 'Готово. Поверніться в Gurt &amp; Lad.' : 'Вхід не вдався. Поверніться в Gurt &amp; Lad і спробуйте ще раз.'));
       done(result);
       const w = BrowserWindow.getAllWindows()[0];
       if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
@@ -121,7 +121,7 @@ const own = fn => e => e.senderFrame && e.senderFrame.url.startsWith('app://song
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200, height: 820, minWidth: 380, minHeight: 500,
-    backgroundColor: '#1b1b1f', autoHideMenuBar: true, title: 'Song Editor',
+    backgroundColor: '#1b1b1f', autoHideMenuBar: true, title: 'Gurt & Lad',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
@@ -131,6 +131,14 @@ function createWindow() {
     }
   });
   Menu.setApplicationMenu(null);
+  // without a menu Electron has no full screen shortcut, so F11 and Alt+Enter are handled here
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.control || input.meta || input.shift) return;
+    if ((input.key === 'F11' && !input.alt) || (input.key === 'Enter' && input.alt)) {
+      e.preventDefault();
+      if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
+    }
+  });
   win.loadURL('app://song/index.html');
   // external links open in the system browser, not inside the app
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
@@ -152,7 +160,7 @@ function setupUpdates() {
     if (asked === info.version) return;
     asked = info.version;
     const options = {
-      type: 'info', title: 'Song Editor', noLink: true, defaultId: 0, cancelId: 1,
+      type: 'info', title: 'Gurt & Lad', noLink: true, defaultId: 0, cancelId: 1,
       message: en ? `Version ${info.version} is ready` : `Оновлення ${info.version} готове`,
       detail: en ? 'The app will restart. Your songs stay.' : 'Програма перезапуститься. Ваші пісні залишаться.',
       buttons: en ? ['Install now', 'Later'] : ['Встановити зараз', 'Пізніше']
@@ -165,6 +173,9 @@ function setupUpdates() {
   check();
   setInterval(check, 4 * 3600 * 1000);
 }
+
+// The app was called Song Editor. Its data (songs, sign-in) stays in that folder, so nothing is lost after the rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'Song Editor'));
 
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();

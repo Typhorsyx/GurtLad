@@ -59,8 +59,8 @@ jobs:
         with:
           name: windows
           path: |
-            dist/Song-Editor-*.exe
-            dist/Song-Editor-*.blockmap
+            dist/GurtLad-*.exe
+            dist/GurtLad-*.blockmap
             dist/latest.yml
 
   android:
@@ -104,7 +104,7 @@ jobs:
             SRC=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           fi
           mkdir -p ../out
-          cp "$SRC" "../out/Song-Editor-${{ needs.version.outputs.version }}.apk"
+          cp "$SRC" "../out/GurtLad-${{ needs.version.outputs.version }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -134,5 +134,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" assets/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "Song Editor $TAG" --generate-notes
+            gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "Gurt & Lad $TAG" --generate-notes
           fi

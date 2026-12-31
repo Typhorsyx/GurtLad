@@ -29,13 +29,13 @@ ok(/var\(--safe-area-inset-top/.test(rd('www/style.css')), 'style.css: safe-area
 
 // 3. config and version
 const cfg = JSON.parse(rd('capacitor.config.json'));
-ok(cfg.appId === 'com.typhorsyx.songeditor' && cfg.appName === 'Song Editor' && cfg.webDir === 'www', 'capacitor.config.json');
+ok(cfg.appId === 'com.typhorsyx.songeditor' && cfg.appName === 'Gurt & Lad' && cfg.webDir === 'www', 'capacitor.config.json');
 const pkg = JSON.parse(rd('package.json'));
 const gradle = rd('android/app/build.gradle');
 ok(gradle.includes('versionName "' + pkg.version + '"'), 'version ' + pkg.version + ' matches android/app/build.gradle');
 ok(gradle.includes('applicationId "com.typhorsyx.songeditor"'), 'applicationId');
 ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'debug keystore present');
-ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
+ok(/Gurt &amp; Lad/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
 
 // 3b. Windows (Electron) wrapper and copies of the web files
 // files copied unchanged; index.html and pwa.js are rewritten by sync-app.js (checked below), the exe has no sw.js

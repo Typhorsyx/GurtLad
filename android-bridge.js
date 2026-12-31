@@ -1,4 +1,4 @@
-// Song Editor: Android bridge. Loaded only inside the Capacitor app; in a browser it does nothing.
+// Gurt & Lad: Android bridge. Loaded only inside the Capacitor app; in a browser it does nothing.
 // The web app saves exports through <a download href="blob:...">, which the Android WebView ignores.
 // Here such clicks are caught, the data is written to a cache file and the system Share sheet opens
 // ("Save to Drive / Files", messengers, e-mail...).
@@ -15,7 +15,7 @@
       const f = await P.Filesystem.writeFile({ path: safe, data: text, directory: 'CACHE', encoding: 'utf8' });
       await P.Share.share({ title: safe, dialogTitle: safe, url: f.uri });
     } catch (e) {
-      console.error('Song Editor: save failed', e);
+      console.error('Gurt & Lad: save failed', e);
     }
   }
 

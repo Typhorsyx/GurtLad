@@ -1,4 +1,4 @@
-// Copies the Song Editor web files into ./www for the Android build.
+// Copies the Gurt & Lad web files into ./www for the Android build.
 // Usage: node sync-web.js ["D:\path\to\folder with index.html"]
 // Without an argument it takes the web files of the project root (the same source as sync-app.js).
 const fs = require('fs'), path = require('path');

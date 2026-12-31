@@ -1,10 +1,10 @@
-# Song Editor: install / встановлення
+# Gurt & Lad: install / встановлення
 
 ## English
 Get the latest files from the Releases page: https://github.com/Typhorsyx/Song-editor/releases
 
-- **Windows:** `Song-Editor-X-setup.exe` (installer) or `Song-Editor-X-portable.exe` (no install). SmartScreen may warn because the app is not code-signed: "More info", "Run anyway".
-- **Android:** `Song-Editor-X.apk`. Allow installing from this source when the phone asks. A new version installs over the old one and keeps your songs.
+- **Windows:** `GurtLad-X-setup.exe` (installer) or `GurtLad-X-portable.exe` (no install). SmartScreen may warn because the app is not code-signed: "More info", "Run anyway".
+- **Android:** `GurtLad-X.apk`. Allow installing from this source when the phone asks. A new version installs over the old one and keeps your songs.
 - **Browser / PWA** (also works on iPhone): open the site address, then Android Chrome: menu > "Install app"; iPhone Safari: Share > "Add to Home Screen". Open it once with internet, after that it works offline. Sign-in with Google and sending songs to friends work only here.
 
 Move your songs: in the old app Songs > Export > Save as file; in the new one Songs > Import > Choose a file. Add the audio files again.
@@ -16,8 +16,8 @@ Keep in mind
 ## Українською
 Свіжі файли: сторінка Releases https://github.com/Typhorsyx/Song-editor/releases
 
-- **Windows:** `Song-Editor-X-setup.exe` (інсталятор) або `Song-Editor-X-portable.exe` (без встановлення). SmartScreen може попередити, бо застосунок без підпису коду: «Докладніше», «Все одно виконати».
-- **Android:** `Song-Editor-X.apk`. Дозвольте встановлення з цього джерела, коли телефон запитає. Нова версія ставиться поверх старої, пісні лишаються.
+- **Windows:** `GurtLad-X-setup.exe` (інсталятор) або `GurtLad-X-portable.exe` (без встановлення). SmartScreen може попередити, бо застосунок без підпису коду: «Докладніше», «Все одно виконати».
+- **Android:** `GurtLad-X.apk`. Дозвольте встановлення з цього джерела, коли телефон запитає. Нова версія ставиться поверх старої, пісні лишаються.
 - **Браузер / PWA** (також на iPhone): відкрийте адресу сайту, потім Android Chrome: меню > «Встановити застосунок»; iPhone Safari: Поділитися > «На початковий екран». Перший раз відкрийте з інтернетом, далі працює офлайн. Вхід через Google і надсилання пісень друзям працюють лише тут.
 
 Перенесення пісень: у старому застосунку Пісні > Експорт > Зберегти файл; у новому Пісні > Імпорт > Вибрати файл. Аудіофайли додайте знову.

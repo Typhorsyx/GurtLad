@@ -1,4 +1,4 @@
-# Song Editor
+# Gurt & Lad
 
 [English](#english) · [Українська](#українська)
 
@@ -34,7 +34,7 @@ Songs are stored on the device (`localStorage`), audio and automatic backups in 
 
 ### Releasing a version
     npm run release -- patch      # or minor, major, or an exact version: npm run release -- 2.6.0
-`git status` must be clean first. The script raises the version in `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName and versionCode) and in the `sw.js` cache name, commits `Release vX.Y.Z`, tags it and pushes. The tag starts `.github/workflows/release.yml`: tests, then `Song-Editor-X-setup.exe`, `Song-Editor-X-portable.exe` and `Song-Editor-X.apk`, then publishing to Releases. If a test or a build fails, nothing is published. The "Run workflow" button only builds the files into Artifacts.
+`git status` must be clean first. The script raises the version in `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName and versionCode) and in the `sw.js` cache name, commits `Release vX.Y.Z`, tags it and pushes. The tag starts `.github/workflows/release.yml`: tests, then `GurtLad-X-setup.exe`, `GurtLad-X-portable.exe` and `GurtLad-X.apk`, then publishing to Releases. If a test or a build fails, nothing is published. The "Run workflow" button only builds the files into Artifacts.
 
 If the release did not appear: Actions, latest run, the red step. To retry: "Re-run jobs". To delete a wrong tag: `git tag -d v2.5.0; git push origin :refs/tags/v2.5.0`.
 
@@ -96,7 +96,7 @@ The app is not code-signed. On the first run of the installer, SmartScreen shows
 
 ### Випуск версії
     npm run release -- patch      # або minor, major, чи точна версія: npm run release -- 2.6.0
-Перед запуском `git status` має бути чистим. Скрипт піднімає версію в `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName і versionCode) та в кеші `sw.js`, робить коміт `Release vX.Y.Z`, ставить тег і пушить. Тег запускає `.github/workflows/release.yml`: тести, потім збірка `Song-Editor-X-setup.exe`, `Song-Editor-X-portable.exe` і `Song-Editor-X.apk`, потім публікація в Releases. Якщо тест або збірка впали, реліз не публікується. Кнопка «Run workflow» лише збирає файли в Artifacts.
+Перед запуском `git status` має бути чистим. Скрипт піднімає версію в `package.json`, `package-lock.json`, `android/app/build.gradle` (versionName і versionCode) та в кеші `sw.js`, робить коміт `Release vX.Y.Z`, ставить тег і пушить. Тег запускає `.github/workflows/release.yml`: тести, потім збірка `GurtLad-X-setup.exe`, `GurtLad-X-portable.exe` і `GurtLad-X.apk`, потім публікація в Releases. Якщо тест або збірка впали, реліз не публікується. Кнопка «Run workflow» лише збирає файли в Artifacts.
 
 Якщо реліз не з'явився: Actions, останній запуск, червоний крок. Повторити: «Re-run jobs». Помилковий тег видаляється так: `git tag -d v2.5.0; git push origin :refs/tags/v2.5.0`.
 

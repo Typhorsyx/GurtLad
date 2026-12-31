@@ -1,6 +1,6 @@
 {
   "appId": "com.typhorsyx.songeditor",
-  "appName": "Song Editor",
+  "appName": "Gurt & Lad",
   "webDir": "www",
   "plugins": {
     "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] }

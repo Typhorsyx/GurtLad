@@ -1459,7 +1459,7 @@ importSongs=function(source){
   if(added)say(T('setsIn')+added);return true;
 };
 const baseSet=renderSet;
-renderSet=function(){baseSet();$('setBody').append(el('h3',{textContent:'Song Editor · v'+VERSION}))};
+renderSet=function(){baseSet();$('setBody').append(el('h3',{textContent:'Gurt & Lad · v'+VERSION}))};
 
 /* захист відміток */
 Object.assign(D,{auRestore:['↶ Restore marks','↶ Повернути відмітки'],askClear:['Tap again to clear marks','Натисніть ще раз, щоб скинути відмітки'],askRedo:['Tap again to record from the start','Натисніть ще раз, щоб записати заново'],moved:['Marks adjusted to the new text. Without a mark: ','Відмітки підлаштовано під новий текст. Без відмітки: ']});
@@ -1988,7 +1988,7 @@ const PC=matchMedia('(min-width:1100px)');
 const side=el('aside',{id:'side'}),sideNew=el('button',{className:'on',onclick:()=>{openLib();showForm(true)}}),sideQ=el('input',{type:'search'}),sideList=el('div',{id:'sideList'}),sideFoot=el('div',{id:'sideFoot'});
 const sideLink=go=>{const b=el('button',{onclick:go});sideFoot.append(b);return b};
 const sideSets=sideLink(()=>rowButton('sets')),sideFr=sideLink(()=>rowButton('friends')),sideMore=sideLink(()=>{openLib();homeMore.click()}),sideSet=sideLink(()=>$('gear').click());
-side.append(el('b',{textContent:'Song Editor'}),sideNew,sideQ,sideList,sideFoot);document.body.append(side);
+side.append(el('b',{textContent:'Gurt & Lad'}),sideNew,sideQ,sideList,sideFoot);document.body.append(side);
 let sideKey='';
 function sideSync(){
   if(!PC.matches)return;

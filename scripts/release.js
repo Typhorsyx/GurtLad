@@ -92,7 +92,7 @@ for (const f of ['sw.js']) {   // app/ is generated from the root files, only th
 
 run('git', ['add', ...files]);
 run('git', ['commit', '-m', `Release ${tag}`]);
-run('git', ['tag', '-a', tag, '-m', `Song Editor ${tag}`]);
+run('git', ['tag', '-a', tag, '-m', `Gurt & Lad ${tag}`]);
 run('git', ['push', 'origin', branch]);
 run('git', ['push', 'origin', tag]);
 
