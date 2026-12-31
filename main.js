@@ -30,8 +30,9 @@ const CSP = [
   "form-action 'none'"
 ].join('; ');
 
-// The app needs no device permissions except copying text to the clipboard.
-const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write']);
+// The app needs only two things: copying text to the clipboard and MIDI (Ableton control).
+// Electron asks for 'midiSysex' even when the page requests plain MIDI, so both names are listed.
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'midi', 'midiSysex']);
 
 // Only https links go to the system browser.
 function openExternal(url) {
