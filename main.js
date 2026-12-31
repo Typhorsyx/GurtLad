@@ -1,5 +1,5 @@
 // Song Editor: Electron wrapper. The web app lives in ./app and is served from a stable origin app://song
-const { app, BrowserWindow, protocol, net, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, session, dialog } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -58,6 +58,30 @@ function createWindow() {
   win.webContents.on('will-attach-webview', e => e.preventDefault());
 }
 
+// Downloads a new release in the background, then asks: install now, or later (installs when the app is closed).
+function setupUpdates() {
+  const { autoUpdater } = require('electron-updater');
+  const en = app.getLocale().startsWith('en');
+  let asked = '';
+  autoUpdater.on('error', () => {});   // offline or GitHub unavailable: try again later
+  autoUpdater.on('update-downloaded', async info => {
+    if (asked === info.version) return;
+    asked = info.version;
+    const options = {
+      type: 'info', title: 'Song Editor', noLink: true, defaultId: 0, cancelId: 1,
+      message: en ? `Version ${info.version} is ready` : `Оновлення ${info.version} готове`,
+      detail: en ? 'The app will restart. Your songs stay.' : 'Програма перезапуститься. Ваші пісні залишаться.',
+      buttons: en ? ['Install now', 'Later'] : ['Встановити зараз', 'Пізніше']
+    };
+    const win = BrowserWindow.getAllWindows()[0];
+    const { response } = await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+    if (response === 0) autoUpdater.quitAndInstall(true, true);   // silent install, then start again
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 4 * 3600 * 1000);
+}
+
 const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
@@ -83,10 +107,8 @@ else {
       return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
     });
     createWindow();
-    // installed version only (the portable exe cannot replace itself): downloads a new release, installs it on exit
-    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
-      require('electron-updater').autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-    }
+    // installed version only: the portable exe cannot replace itself
+    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) setupUpdates();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
