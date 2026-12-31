@@ -6,7 +6,7 @@ const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; 
 const rd = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. JS syntax
-const js = ['errors.js', 'cloud.js', 'sw.js', 'pwa.js', 'tests/cloud.js', 'scripts/build-pages.js', 'tests/logic.js', 'tests/harness.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js'];
+const js = ['errors.js', 'cloud.js', 'sw.js', 'pwa.js', 'tests/cloud.js', 'scripts/build-pages.js', 'tests/logic.js', 'tests/harness.js', 'sync-web.js', 'sync-app.js', 'main.js', 'android-bridge.js', 'tests/check.js', 'scripts/release.js', 'scripts/clean.js', 'preload.js'];
 for (const f of fs.readdirSync(path.join(root, 'www'))) if (f.endsWith('.js')) js.push('www/' + f);
 for (const f of js) {
   const r = cp.spawnSync(process.execPath, ['--check', path.join(root, f)]);
@@ -38,8 +38,9 @@ ok(fs.existsSync(path.join(root, 'android/app/song-editor-debug.keystore')), 'de
 ok(/Song Editor/.test(rd('android/app/src/main/res/values/strings.xml')), 'app name in strings.xml');
 
 // 3b. Windows (Electron) wrapper and copies of the web files
-// files copied unchanged; index.html and pwa.js are rewritten by sync-app.js (checked below), the exe has no cloud.js, firebase-sdk.js, sw.js
+// files copied unchanged; index.html and pwa.js are rewritten by sync-app.js (checked below), the exe has no sw.js
 const WEB = ['style.css', 'errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup.js',
+             'cloud.js', 'firebase-sdk.js', 'preload.js',
              'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // compare ignoring line endings (Windows git checkouts turn LF into CRLF); binary files byte by byte
 const same = (a, b) => {
@@ -54,8 +55,8 @@ const staleWww = ['errors.js', 'app.js', 'translate.js', 'ai-import.js', 'backup
 ok(!staleWww.length, 'www/ (apk) matches the root web files' + (staleWww.length ? ' | OUT OF DATE: ' + staleWww.join(', ') + ' -> run: npm run sync:all' : ''));
 {
   const ai = rd('app/index.html'), ap = path.join(root, 'app');
-  ok(!['cloud.js', 'firebase-sdk.js', 'sw.js'].some(f => fs.existsSync(path.join(ap, f))), 'app/ (exe): no cloud.js, firebase-sdk.js, sw.js (there is no cloud in the exe)');
-  ok(!/cloud\.js/.test(ai) && !/Content-Security-Policy/.test(ai), 'app/index.html: no cloud.js and no CSP meta (main.js sends the CSP header)');
+  ok(!fs.existsSync(path.join(ap, 'sw.js')), 'app/ (exe): no sw.js');
+  ok(/cloud\.js/.test(ai) && !/Content-Security-Policy/.test(ai), 'app/index.html: cloud.js loaded, no CSP meta (main.js sends the CSP header)');
   ok(!/serviceWorker/.test(rd('app/pwa.js')), 'app/pwa.js: no service worker');
   for (const m of ai.matchAll(/<script src="([^"]+)"/g)) ok(fs.existsSync(path.join(ap, m[1])), 'app/ script exists: ' + m[1]);
 }
@@ -134,7 +135,8 @@ ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256, 'build/icon.png i
     const web = parse(m[1]), exe = parse([...c[1].matchAll(/"([^"]+)"/g)].map(x => x[1]).join('; '));
     const wider = Object.keys(exe).filter(k => exe[k].some(v => !(web[k] || web['default-src'] || []).includes(v)));
     ok(!wider.length, 'CSP: main.js (exe) is not wider than the index.html meta (PWA)' + (wider.length ? ' | WIDER: ' + wider.join(', ') : ''));
-    ok(!/google/.test(rd('main.js').replace(/\/\/.*$/gm, '')), 'main.js: CSP names no Google hosts (no cloud in the exe)');
+    ok(!/google/.test(c[1]), 'main.js: CSP names no Google hosts (sign-in runs in the system browser)');
+    ok(/code_challenge_method: 'S256'/.test(rd('main.js')) && /own\(googleSignIn\)/.test(rd('main.js')), 'main.js: sign-in uses PKCE and answers only our own page');
   } else ok(false, 'CSP: could not read the CSP from index.html and main.js');
   ok(rd('app.js').includes("const VERSION='" + pkg.version + "'"), "app.js: VERSION shown in Settings = package.json version " + pkg.version + ' (release.js keeps it in step)');
 }

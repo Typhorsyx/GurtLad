@@ -5,6 +5,7 @@ Object.assign(D,{
   fbFriends:['Friends','Друзі'],
   fbInfo:['Sign in with Google to get your ID and exchange songs with friends. Others see only your name and ID.','Увійдіть через Google, щоб отримати свій ID і обмінюватися піснями з друзями. Інші бачать лише ваше ім’я та ID.'],
   fbSignIn:['Sign in with Google','Увійти через Google'],
+  fbBrowser:['Continue in the browser','Продовжіть у браузері'],
   fbSignOut:['Sign out','Вийти'],
   fbYourId:['Your ID','Ваш ID'],
   fbCopyId:['Copy ID','Копіювати ID'],
@@ -68,6 +69,8 @@ const online=()=>navigator.onLine!==false;
 /* Android app: Google blocks its sign-in page inside a WebView, so the native account picker is used (Capacitor plugin) */
 const native=()=>!!window.Capacitor?.isNativePlatform?.();
 const nativeAuth=()=>window.Capacitor.Plugins.FirebaseAuthentication;
+/* Windows exe: sign-in goes through the system browser (main.js + preload.js) */
+const desktop=()=>window.songDesktop;
 const WEB_APP='https://typhorsyx.github.io/Song-editor/';
 let teams=[],incoming=[],outgoing=[],offFr=[];const people=new Map();
 let F=null,me=null,profile=null,unsub=null,inbox=[],friends=[],fbError=null,authReady=false;
@@ -81,7 +84,7 @@ async function syncClock(){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000);
   try{
     // inside the APK the local server is the device itself: ask the web app's host through the native HTTP client (no CORS)
-    const t0=Date.now(),date=native()
+    const t0=Date.now(),date=desktop()?await desktop().serverDate():native()
       ?await window.Capacitor.Plugins.CapacitorHttp.request({method:'HEAD',url:WEB_APP+'clock-probe?'+t0,connectTimeout:4000,readTimeout:4000}).then(r=>r.headers.Date||r.headers.date)
       :await fetch('clock-probe?'+t0,{method:'HEAD',cache:'no-store',signal:ac.signal}).then(r=>r.headers.get('Date'));
     const t1=Date.now(),d=Date.parse(date||'');
@@ -102,9 +105,9 @@ async function loadFb(){
   const {app,auth,fs}=await (window.cloudSdk||import('./firebase-sdk.js'));   // the SDK is bundled locally (npm run build:sdk), not loaded from gstatic; window.cloudSdk is only set by tests/cloud.js
   const a=app.initializeApp(CONFIG);
   // getAuth() also prepares popup/redirect sign-in, which does not work in the WebView
-  F={auth,fs,A:native()?auth.initializeAuth(a,{persistence:auth.indexedDBLocalPersistence}):auth.getAuth(a),db:fs.getFirestore(a)};
+  F={auth,fs,A:native()||desktop()?auth.initializeAuth(a,{persistence:auth.indexedDBLocalPersistence}):auth.getAuth(a),db:fs.getFirestore(a)};
   clockReady=syncClock();
-  if(!native())auth.getRedirectResult(F.A).catch(()=>{});
+  if(!native()&&!desktop())auth.getRedirectResult(F.A).catch(()=>{});
   auth.onAuthStateChanged(F.A,onUser);
   return F;
 }
@@ -292,6 +295,13 @@ async function signIn(){
       await auth.signInWithCredential(A,auth.GoogleAuthProvider.credential(r.credential?.idToken));
       return;
     }
+    if(desktop()){
+      say(T('fbBrowser'));
+      const r=await desktop().signIn();
+      if(r?.idToken)await auth.signInWithCredential(A,auth.GoogleAuthProvider.credential(r.idToken));
+      else if(r?.error!=='cancelled')say(T('fbErr')+(r?.error||''));
+      return;
+    }
     const p=new auth.GoogleAuthProvider();
     try{await auth.signInWithPopup(A,p)}
     catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return auth.signInWithRedirect(A,p);throw e}
@@ -305,7 +315,7 @@ async function signOut(){
 const dropRequest=(from,to)=>F.fs.deleteDoc(F.fs.doc(F.db,'friendRequests',from+'_'+to));
 async function act(fn){try{await fn()}catch(e){say(T('fbErr')+(e.code||e.message))}}
 async function copyLink(){
-  const url=(native()?WEB_APP:location.origin+location.pathname)+'?add='+profile.nick;
+  const url=(native()||desktop()?WEB_APP:location.origin+location.pathname)+'?add='+profile.nick;
   try{await navigator.clipboard.writeText(url);say(T('copied'))}catch(e){say(url)}
 }
 async function addFriend(raw){

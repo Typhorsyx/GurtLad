@@ -5,6 +5,8 @@ _site/
 *.log
 logs/
 *.jks
+# OAuth client of the exe (Google Cloud, type Desktop app); CI gets it from the GOOGLE_DESKTOP_JSON secret
+/google-desktop.json
 android/.idea/
 android/.gradle/
 android/local.properties

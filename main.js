@@ -1,7 +1,10 @@
 // Song Editor: Electron wrapper. The web app lives in ./app and is served from a stable origin app://song
-const { app, BrowserWindow, protocol, net, shell, Menu, session, dialog } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, session, dialog, ipcMain } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const fs = require('fs');
+const http = require('http');
+const crypto = require('crypto');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }
@@ -10,8 +13,8 @@ protocol.registerSchemesAsPrivileged([
 const ROOT = path.join(__dirname, 'app');
 
 // Content Security Policy for every page served from app://song.
-// Scripts: only our own files (fonts are bundled locally). The exe has no cloud (no Google sign-in), so no Google script or frame.
-// Network: https only (AI providers, translation, and the user's own OpenAI-compatible address).
+// Scripts: only our own files (fonts and the Firebase SDK are bundled locally). Sign-in happens in the system browser, so no Google script or frame.
+// Network: https only (Firebase, AI providers, translation, and the user's own OpenAI-compatible address).
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -35,6 +38,85 @@ function openExternal(url) {
   try { const u = new URL(url); if (u.protocol === 'https:') shell.openExternal(u.href); } catch (e) {}
 }
 
+/* ---------- Google sign-in ----------
+   Google blocks its sign-in page inside an embedded browser, so it opens in the system browser and comes back to a one-time
+   local address (OAuth for desktop apps with PKCE). app/google-desktop.json is the "Desktop app" OAuth client from Google Cloud. */
+let cancelSignIn = null;
+
+function desktopClient() {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'google-desktop.json'), 'utf8')).installed;
+    return c && c.client_id && c.client_secret ? c : null;
+  } catch (e) { return null; }
+}
+
+function googleSignIn() {
+  const client = desktopClient();
+  if (!client) return Promise.resolve({ error: 'no-config' });
+  if (cancelSignIn) cancelSignIn();   // a second click starts again
+  const random = () => crypto.randomBytes(32).toString('base64url');
+  const state = random(), verifier = random();
+  return new Promise(resolve => {
+    let redirect = '', finished = false;
+    const server = http.createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      // anything without our one-time state is not the answer to this request
+      if (url.pathname !== '/' || url.searchParams.get('state') !== state) { res.writeHead(404); return res.end(); }
+      const code = url.searchParams.get('code');
+      let result = { error: 'cancelled' };
+      if (code) {
+        try {
+          const r = await net.fetch('https://oauth2.googleapis.com/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ code, client_id: client.client_id, client_secret: client.client_secret,
+              code_verifier: verifier, redirect_uri: redirect, grant_type: 'authorization_code' }).toString()
+          });
+          const j = await r.json();
+          result = j.id_token ? { idToken: j.id_token } : { error: j.error_description || j.error || 'token ' + r.status };
+        } catch (e) { result = { error: 'network' }; }
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Song Editor</title><body style="font:20px system-ui;text-align:center;margin-top:20vh">' +
+        (result.idToken ? 'Готово. Поверніться в Song Editor.' : 'Вхід не вдався. Поверніться в Song Editor і спробуйте ще раз.'));
+      done(result);
+      const w = BrowserWindow.getAllWindows()[0];
+      if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
+    });
+    const timer = setTimeout(() => done({ error: 'cancelled' }), 5 * 60 * 1000);
+    const cancel = () => done({ error: 'cancelled' });
+    function done(result) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      server.close();
+      if (cancelSignIn === cancel) cancelSignIn = null;
+      resolve(result);
+    }
+    cancelSignIn = cancel;
+    server.on('error', () => done({ error: 'no local port' }));
+    server.listen(0, '127.0.0.1', () => {
+      redirect = 'http://127.0.0.1:' + server.address().port;
+      openExternal('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: client.client_id, redirect_uri: redirect, response_type: 'code', scope: 'openid email profile',
+        code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+        state, prompt: 'select_account'
+      }));
+    });
+  });
+}
+
+// share expiry uses server time, never the computer clock (see cloud.js)
+async function serverDate() {
+  try {
+    const r = await net.fetch('https://typhorsyx.github.io/Song-editor/clock-probe?' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    return r.headers.get('date');
+  } catch (e) { return null; }
+}
+
+// only our own page may call the main process
+const own = fn => e => e.senderFrame && e.senderFrame.url.startsWith('app://song/') ? fn() : null;
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200, height: 820, minWidth: 380, minHeight: 500,
@@ -42,6 +124,7 @@ function createWindow() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+      preload: path.join(ROOT, 'preload.js'),
       webviewTag: false, allowRunningInsecureContent: false,
       devTools: !app.isPackaged   // no DevTools in the installed app
     }
@@ -93,6 +176,12 @@ else {
     const ses = session.defaultSession;
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(ALLOWED_PERMISSIONS.has(permission)));
     ses.setPermissionCheckHandler((wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+    // The Firebase web key accepts only listed websites, and a page on app://song sends no Referer.
+    // The exe names itself https://localhost/ (the same address the Android app has), for the Firebase hosts only.
+    ses.webRequest.onBeforeSendHeaders({ urls: ['identitytoolkit', 'securetoken', 'firestore'].map(h => `https://${h}.googleapis.com/*`) },
+      (details, cb) => cb({ requestHeaders: { ...details.requestHeaders, Referer: 'https://localhost/' } }));
+    ipcMain.handle('google-sign-in', own(googleSignIn));
+    ipcMain.handle('server-date', own(serverDate));
     protocol.handle('app', async req => {
       let p;
       try { p = decodeURIComponent(new URL(req.url).pathname); } catch (e) { return new Response('Bad request', { status: 400 }); }

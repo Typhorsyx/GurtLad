@@ -45,6 +45,14 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - name: Google sign-in client for the exe
+        shell: bash
+        env:
+          CLIENT: ${{ secrets.GOOGLE_DESKTOP_JSON }}
+        run: |
+          if [ -n "$CLIENT" ]; then printf '%s' "$CLIENT" > google-desktop.json
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "::error::GOOGLE_DESKTOP_JSON secret is missing: the exe would not be able to sign in (see README)."; exit 1
+          fi
       - run: npm run sync:app    # app/ is not in git: built here from the root files
       - run: npx electron-builder --win --x64 --publish never
       - uses: actions/upload-artifact@v4
