@@ -930,6 +930,7 @@ function scrollAhead(i,tm,t){
 }
 function setNow(i){
   if(i===curI)return;
+  if(i<0)document.getElementById('dgPanel')?.removeAttribute('data-bar');
   events[curI]?.classList.remove('now');curI=i;const b=events[i];if(!b)return;b.classList.add('now');follow(b);
 }
 function setNext(i){
@@ -958,7 +959,19 @@ function hlHop(i,next,x){
   const A=at(from),B=at(to),q=next?x**3:0,hop=next&&!document.documentElement.classList.contains('lite')?Math.sin(Math.PI*x*x)*22:0;
   hlBall.style.transform=`translate(${A[0]+(B[0]-A[0])*q}px,${A[1]+(B[1]-A[1])*q-hop}px)`;
 }
+/* the bar on the "Now" card: how much of the chord has passed until a different one starts */
+function holdBar(i,tm,t){
+  const panel=document.getElementById('dgPanel');if(!panel)return;
+  const name=events[i]?.textContent;let from=i,to=i+1;
+  while(to<tm.length&&(tm[to]==null||events[to]?.textContent===name))to++;
+  while(from>0&&events[from-1]?.textContent===name&&tm[from-1]!=null)from--;
+  const len=tm[to]-tm[from];
+  if(!name||!(len>0)){panel.removeAttribute('data-bar');return}
+  panel.dataset.bar=tm[to]-t<=Math.min(cfg.lead||2,len*.5)?'soon':'on';
+  panel.style.setProperty('--bar',Math.min(1,Math.max(0,(t-tm[from])/len)).toFixed(4));
+}
 function glow(i,tm,t){
+  holdBar(i,tm,t);
   let k=i+1,el=null,g=0,p=0;while(k<tm.length&&tm[k]==null)k++;
   if(k<tm.length&&events[k]){
     const next=tm[k],prev=i>=0?tm[i]:0,win=Math.min((next-prev)*.9,cfg.lead||2),x=win>0?(t-(next-win))/win:0;

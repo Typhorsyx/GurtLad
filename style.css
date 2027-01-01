@@ -856,3 +856,9 @@ input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(-
 #hlBall{position:absolute;left:0;top:0;width:9px;height:9px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--gl);box-shadow:0 0 10px 2px var(--gl);pointer-events:none;z-index:2}
 :root[data-hl=dot] .sg.demo b:is(.now,.soon)::before{content:'';position:absolute;left:50%;top:calc(-6px - var(--p,0) * (1 - var(--p,0)) * 60px);width:9px;height:9px;margin-left:-5px;border-radius:50%;background:var(--gl)}
 :root:is([data-hl=ring],[data-hl=pill]) #pvBody .sg b:not(:empty){padding:0 .55em;margin:0 -.1em 0 -.55em}
+/* time left for the current chord (panel view) */
+#dgPanel .dgCard.cur{position:relative;padding-bottom:22px}
+#dgPanel[data-bar] .dgCard.cur::before,#dgPanel[data-bar] .dgCard.cur::after{content:'';position:absolute;left:12px;right:12px;bottom:7px;height:8px;border-radius:4px}
+#dgPanel[data-bar] .dgCard.cur::before{background:color-mix(in srgb,var(--ch) 22%,transparent)}
+#dgPanel[data-bar] .dgCard.cur::after{background:var(--ch);transform:scaleX(var(--bar,0));transform-origin:left}
+#dgPanel[data-bar=soon] .dgCard.cur::after{background:var(--ink)}
