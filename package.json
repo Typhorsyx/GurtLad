@@ -27,7 +27,7 @@
     "@capacitor-firebase/authentication": "^8.7.0",
     "@capacitor/android": "^8.3.8",
     "@capacitor/core": "^8.3.8",
-    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^8.0.0",
     "electron-updater": "^6.8.11"
   },
