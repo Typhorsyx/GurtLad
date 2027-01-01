@@ -944,16 +944,30 @@ function bez(x,[a,b,c,d]){
   for(let n=0;n<20;n++){const u=(lo+hi)/2;if(at(u,a,c)<x)lo=u;else hi=u}
   return at(lo,b,d);
 }
+/* highlight style, chosen per device: '' glow, 'ring', 'pill', 'dot' */
+const hlApply=()=>document.documentElement.dataset.hl=cfg.hl||'';
+let hlBall=null;
+function hlHide(){hlBall?.remove()}
+/* the ball sits above the current chord and hops to the next one while it lights up */
+function hlHop(i,next,x){
+  const body=$('pvBody'),to=next||events[i],from=events[i]||to;
+  if(cfg.hl!=='dot'||!to)return hlHide();
+  if(!hlBall)hlBall=el('i',{id:'hlBall'});
+  if(hlBall.parentNode!==body)body.append(hlBall);
+  const b=body.getBoundingClientRect(),at=e=>{const r=e.getBoundingClientRect();return [r.left-b.left+body.scrollLeft+r.width/2,r.top-b.top+body.scrollTop-3]};
+  const A=at(from),B=at(to),q=next?x**1.6:0,hop=next&&!document.documentElement.classList.contains('lite')?Math.sin(Math.PI*x)*22:0;
+  hlBall.style.transform=`translate(${A[0]+(B[0]-A[0])*q}px,${A[1]+(B[1]-A[1])*q-hop}px)`;
+}
 function glow(i,tm,t){
-  let k=i+1,el=null,g=0;while(k<tm.length&&tm[k]==null)k++;
+  let k=i+1,el=null,g=0,p=0;while(k<tm.length&&tm[k]==null)k++;
   if(k<tm.length&&events[k]){
     const next=tm[k],prev=i>=0?tm[i]:0,win=Math.min((next-prev)*.9,cfg.lead||2),x=win>0?(t-(next-win))/win:0;
-    if(x>0&&x<1){g=bez(x,cfg.curve||CURVE);el=events[k]}
+    if(x>0&&x<1){g=bez(x,cfg.curve||CURVE);p=x;el=events[k]}
   }
   if(glowEl&&glowEl!==el){glowEl.classList.remove('soon');glowEl.removeAttribute('style')}
-  glowEl=el;if(!el)return;
+  glowEl=el;hlHop(i,el,p);if(!el)return;
   if(!el.classList.contains('soon'))el.classList.add('soon');
-  el.style.setProperty('--g',g.toFixed(3));
+  el.style.setProperty('--g',g.toFixed(3));el.style.setProperty('--p',p.toFixed(3));
 }
 function tick(){
   const t=au.currentTime,tm=marks();let i=-1;
@@ -1312,6 +1326,8 @@ const CURVES=[['Sharp / Різко',[.75,0,.9,.15]],['Flash / Спалах',[.9,
 const curveNow=()=>cfg.curve||CURVE,curveText=c=>c.map(v=>+v.toFixed(2)).join(', ');
 let demoRaf=0;
 Object.assign(D,{secsStyle:['Section look','Вид секцій'],secsLine:['Lines','Смужки'],secsBox:['Blocks','Блоки']});
+Object.assign(D,{hlStyle:['Highlight style','Стиль підсвітки'],hl_glow:['Glow and zoom','Свічення та збільшення'],hl_ring:['Closing ring','Кільце, що стискається'],hl_pill:['Filling capsule','Капсула, що заповнюється'],hl_dot:['Bouncing ball','Стрибаюча крапка']});
+hlApply();
 const secLook=()=>$('pv').classList.toggle('boxsecs',cfg.secStyle==='box');
 secLook();
 function buildOpt(){
@@ -1331,6 +1347,7 @@ function buildOpt(){
   if(!window.claude){const c=el('input',{type:'checkbox',checked:!!cfg.trNet});c.onchange=()=>{cfg.trNet=c.checked;save();applyTr()};row(T('trNet'),c);body.append(el('small',{textContent:T('trNetNote')}))}
   body.append(el('small',{textContent:T('trHint')}));
   h('glowH');
+  const hl=options(['','ring','pill','dot'].map(k=>[k,T('hl_'+(k||'glow'))]),cfg.hl||'');hl.id='hlSel';hl.onchange=()=>{cfg.hl=hl.value;save();hlApply();hlHide();tick()};row(T('hlStyle'),hl);
   const found=CURVES.findIndex(([,c])=>c.join()===curveNow().join());
   const preset=options([...CURVES.map(([n],i)=>[i,n]),[-1,'cubic-bezier']],found);preset.id='curvePreset';row(T('glowType'),preset);
   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.id='curve';svg.setAttribute('viewBox','-16 -16 232 232');
@@ -1366,6 +1383,7 @@ function buildOpt(){
     if($('pvOpt').hidden||!chip.isConnected)return;
     const len=cfg.lead||2,x=((now-start)/1000)%(len+.8),on=x>=len;
     chip.className=on?'now':'soon';if(on)chip.style.removeProperty('--g');else chip.style.setProperty('--g',bez(x/len,curveNow()).toFixed(3));
+    chip.style.setProperty('--p',on?'1':(x/len).toFixed(3));
     demoRaf=requestAnimationFrame(run);
   })();
 }
@@ -1376,7 +1394,7 @@ $('pvOptClose').onclick=closeOpt;$('pvOpt').onclick=e=>{if(e.target===$('pvOpt')
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOpt()});
 
 /* списки на служіння */
-const VERSION='2.9.1';
+const VERSION='2.9.0';
 renderNotes();
 const gearBar=renderBar;
 renderBar=function(){gearBar();const has=!!au.getAttribute('src');$('auGear').hidden=!has;if(!has)$('auOpt').hidden=true};

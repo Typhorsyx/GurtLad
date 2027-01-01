@@ -571,7 +571,7 @@ const ownBass=bassBtn.onclick;
 bassBtn.onclick=e=>{if(!guest())return ownBass.call(bassBtn,e);cfg.bass=!cfg.bass;store('cfg',cfg);markBass();drawGuest()};
 /* a new timeline takes over at d.at; until then the old one keeps running */
 function move(d){
-  if(!d.run){lv.cur=lv.next=null;setNow(-1);singClear();if(glowEl){glowEl.classList.remove('soon');glowEl.removeAttribute('style');glowEl=null}return}
+  if(!d.run){lv.cur=lv.next=null;setNow(-1);hlHide();singClear();if(glowEl){glowEl.classList.remove('soon');glowEl.removeAttribute('style');glowEl=null}return}
   if(!lv.next||lv.next.at!==d.at)lv.next={at:d.at,from:d.from};
 }
 async function push(patch){
@@ -673,7 +673,7 @@ function loop(){
 function leave(){
   if(!lv)return;
   if(lv.host){F.fs.deleteDoc(liveRef(lv.code)).catch(()=>{});announce('')}else if(lv.off)lv.off();
-  cancelAnimationFrame(liveRaf);setNow(-1);singClear();lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest','wait');drawBar();
+  cancelAnimationFrame(liveRaf);setNow(-1);singClear();hlHide();lv=null;binding=false;joining=false;$('pv').classList.remove('live','guest','wait');drawBar();
 }
 /* the leader taps a section header: everyone jumps there in one second */
 $('pvBody').addEventListener('click',e=>{

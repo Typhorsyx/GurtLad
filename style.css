@@ -841,3 +841,17 @@ input:not([type=range]):not([type=checkbox]){border-radius:10px;background:var(-
 
 /* місце знизу, щоб і останні акорди могли стати посередині */
 #pvBody:has(.sg b.now){padding-bottom:55vh}
+
+/* Highlight styles (data-hl on <html>); --p is linear progress to the chord, --g follows the curve */
+:root:is([data-hl=ring],[data-hl=pill],[data-hl=dot]) .sg b:is(.now,.soon){position:relative;transform:none;box-shadow:none;background:transparent}
+:root:is([data-hl=ring],[data-hl=pill],[data-hl=dot]) .sg b.now{animation:hlFlash .5s ease-out}
+@keyframes hlFlash{from{box-shadow:0 0 18px 6px color-mix(in srgb,var(--gl) 70%,transparent)}to{box-shadow:0 0 0 0 transparent}}
+:root[data-hl=ring] .sg b:is(.now,.soon)::after{content:'';position:absolute;inset:0;border:2px solid var(--gl);border-radius:99px;pointer-events:none}
+:root[data-hl=ring] .sg b.soon::after{inset:calc((1 - var(--p,0)) * -16px);opacity:calc(.25 + var(--g,0) * .75)}
+:root[data-hl=pill] .sg b:is(.now,.soon){border-radius:99px}
+:root[data-hl=pill] .sg b.now{background:color-mix(in srgb,var(--gl) 34%,transparent)}
+:root[data-hl=pill] .sg b.soon{background:linear-gradient(90deg,color-mix(in srgb,var(--gl) 34%,transparent) calc(var(--p,0) * 100%),color-mix(in srgb,var(--gl) 10%,transparent) 0)}
+#pvBody{position:relative}
+#hlBall{position:absolute;left:0;top:0;width:9px;height:9px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--gl);box-shadow:0 0 10px 2px var(--gl);pointer-events:none;z-index:2}
+:root[data-hl=dot] .sg.demo b:is(.now,.soon)::before{content:'';position:absolute;left:50%;top:calc(-6px - var(--p,0) * (1 - var(--p,0)) * 60px);width:9px;height:9px;margin-left:-5px;border-radius:50%;background:var(--gl)}
+:root:is([data-hl=ring],[data-hl=pill]) #pvBody .sg b:not(:empty){padding:0 .55em;margin:0 -.1em 0 -.55em}
