@@ -622,9 +622,22 @@ function onMidi(e){
   const head=$('pvBody').querySelectorAll('.frame')[note-37]?.firstElementChild;
   if(!head||head.dataset.ci===undefined)return say(T('lvNoSec'));
   for(let i=+head.dataset.ci;i<lv.tm.length;i++)if(lv.tm[i]!=null){
-    /* switch at once; the section starts at the bar line before its first chord (a mark tapped up to 0.4 bar early still counts for the next bar) */
-    push({at:Math.round(srv()),from:Math.floor(lv.tm[i]/bar+.4)*bar});break;
+    const at=Math.round(srv()),from=sectionFrom(i,at,bar);
+    if(from!==null)push({at,from});
+    break;
   }
+}
+/* Where to jump for the section whose first marked chord is i. null: the song simply reached it, the clock
+   started on C1 is already right (also after a 2/4 bar), so leave it alone. Otherwise it is a jump: take the
+   half-bar line before the first chord, because a 2/4 bar moves all later sections by half a bar. */
+function sectionFrom(i,at,bar){
+  const first=lv.tm[i],c=lv.next||lv.cur;
+  if(c){
+    const now=c.from+(at-c.at)/1000;let prev=0;
+    for(let k=0;k<i;k++)if(lv.tm[k]!=null)prev=lv.tm[k];
+    if(now>Math.max(prev,first-1.5*bar)&&now<first+.6*bar)return null;
+  }
+  const half=bar/2;return Math.floor(first/half+.4)*half;
 }
 async function ableton(){
   if(!navigator.requestMIDIAccess)return say(T('lvNoMidi'));
