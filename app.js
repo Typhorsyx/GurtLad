@@ -955,7 +955,7 @@ function hlHop(i,next,x){
   if(!hlBall)hlBall=el('i',{id:'hlBall'});
   if(hlBall.parentNode!==body)body.append(hlBall);
   const b=body.getBoundingClientRect(),at=e=>{const r=e.getBoundingClientRect();return [r.left-b.left+body.scrollLeft+r.width/2,r.top-b.top+body.scrollTop-3]};
-  const A=at(from),B=at(to),q=next?x**1.6:0,hop=next&&!document.documentElement.classList.contains('lite')?Math.sin(Math.PI*x)*22:0;
+  const A=at(from),B=at(to),q=next?x**3:0,hop=next&&!document.documentElement.classList.contains('lite')?Math.sin(Math.PI*x*x)*22:0;
   hlBall.style.transform=`translate(${A[0]+(B[0]-A[0])*q}px,${A[1]+(B[1]-A[1])*q-hop}px)`;
 }
 function glow(i,tm,t){
