@@ -1,7 +1,7 @@
 {
   "name": "song-editor",
   "productName": "Gurt & Lad",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "description": "Gurt & Lad: chords, lyrics and band play for Windows (Electron) and Android (Capacitor)",
   "main": "main.js",
   "private": true,
